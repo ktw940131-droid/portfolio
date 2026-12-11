@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>저축 계산기</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+    </style>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #edf2ec;
+        --surface: #ffffff;
+        --surface-2: #f4f7f3;
+        --ink: #16211a;
+        --muted: #5c6b60;
+        --line: #d9e2d8;
+        --green: #14532d;
+        --green-ink: #ffffff;
+        --accent: #16a34a;
+        --accent-soft: #dcf2e2;
+        --lime: #b7e26b;
+        --warn: #b45309;
+        --track: #dbe5da;
+        --shadow: 0 18px 40px rgba(20, 60, 35, 0.10);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0e1510;
+          --surface: #18211a;
+          --surface-2: #1e2a20;
+          --ink: #eef5ee;
+          --muted: #a7b8aa;
+          --line: #2b3a2e;
+          --green: #173d26;
+          --green-ink: #f2fbf2;
+          --accent: #4ade80;
+          --accent-soft: #1d3a27;
+          --lime: #b7e26b;
+          --warn: #fbbf24;
+          --track: #2b3a2e;
+          --shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+        line-height: 1.5;
+      }
+      main {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 28px 18px 48px;
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: clamp(26px, 4.5vw, 38px);
+        letter-spacing: -0.02em;
+        line-height: 1.2;
+      }
+      .lead { margin: 0 0 22px; color: var(--muted); font-size: 16px; word-break: keep-all; }
+      .sticky-total { display: none; }
+      @media (max-width: 879px) {
+        main { padding-bottom: 110px; }
+        .sticky-total {
+          display: flex; align-items: center; justify-content: space-between; gap: 12px;
+          position: fixed; left: 14px; right: 14px;
+          bottom: calc(max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 12px);
+          background: var(--green); color: var(--green-ink);
+          border-radius: 16px; padding: 12px 16px;
+          box-shadow: 0 12px 30px rgba(0,0,0,0.28); z-index: 10;
+        }
+        .sticky-total .k { font-size: 13px; opacity: 0.85; font-weight: 600; white-space: nowrap; }
+        .sticky-total .v { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; text-align: right; word-break: keep-all; }
+      }
+      .lead strong { color: var(--ink); }
+
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 16px;
+        align-items: start;
+      }
+      @media (min-width: 880px) {
+        .grid { grid-template-columns: minmax(340px, 5fr) 7fr; gap: 20px; }
+        .inputs { position: sticky; top: 20px; }
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 22px;
+        box-shadow: var(--shadow);
+      }
+      .card h2 { margin: 0 0 4px; font-size: 18px; letter-spacing: -0.01em; }
+      .card .sub { margin: 0 0 18px; color: var(--muted); font-size: 14px; }
+
+      /* 입력 */
+      .field { padding: 14px 0; border-top: 1px solid var(--line); }
+      .field:first-of-type { border-top: 0; padding-top: 2px; }
+      .field-head {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; margin-bottom: 8px;
+      }
+      .field-head label { font-weight: 700; font-size: 15px; }
+      .field-head .hint { display: block; font-weight: 400; color: var(--muted); font-size: 13px; margin-top: 1px; }
+      .num-wrap {
+        display: flex; align-items: center; gap: 4px; flex: none;
+        background: var(--surface-2); border: 1px solid var(--line);
+        border-radius: 12px; padding: 2px 10px 2px 4px;
+      }
+      .num-wrap input {
+        width: 84px; border: 0; background: transparent; color: var(--ink);
+        font: inherit; font-weight: 800; font-size: 17px; text-align: right;
+        padding: 6px 2px; outline: none;
+        -moz-appearance: textfield; appearance: textfield;
+      }
+      .num-wrap input::-webkit-outer-spin-button,
+      .num-wrap input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+      .num-wrap .unit { color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; }
+      .num-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+      input[type="range"] {
+        -webkit-appearance: none; appearance: none;
+        width: 100%; height: 36px; background: transparent; cursor: pointer; margin: 0;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 8px; border-radius: 99px;
+        background: linear-gradient(to right, var(--accent) var(--fill, 50%), var(--track) var(--fill, 50%));
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none; appearance: none;
+        width: 26px; height: 26px; border-radius: 50%;
+        background: var(--surface); border: 3px solid var(--accent);
+        margin-top: -9px; box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+      }
+      input[type="range"]::-moz-range-track { height: 8px; border-radius: 99px; background: var(--track); }
+      input[type="range"]::-moz-range-progress { height: 8px; border-radius: 99px; background: var(--accent); }
+      input[type="range"]::-moz-range-thumb {
+        width: 20px; height: 20px; border-radius: 50%;
+        background: var(--surface); border: 3px solid var(--accent);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+      }
+      .range-ends {
+        display: flex; justify-content: space-between;
+        color: var(--muted); font-size: 12px; margin-top: -4px;
+      }
+
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .chips button {
+        font: inherit; font-size: 14px; font-weight: 600;
+        min-height: 40px; padding: 8px 14px; border-radius: 99px;
+        border: 1px solid var(--line); background: var(--surface-2); color: var(--ink);
+        cursor: pointer;
+      }
+      .chips button:hover { border-color: var(--accent); }
+      .chips button[aria-pressed="true"] {
+        background: var(--accent-soft); border-color: var(--accent); color: var(--ink);
+      }
+
+      /* 결과 */
+      .result {
+        background: var(--green); color: var(--green-ink);
+        border: 0;
+      }
+      .result .when { margin: 0; font-size: 15px; opacity: 0.85; font-weight: 600; }
+      .result .total {
+        margin: 2px 0 2px; font-size: clamp(36px, 7vw, 54px);
+        font-weight: 800; letter-spacing: -0.03em; line-height: 1.12;
+        font-variant-numeric: tabular-nums; word-break: keep-all;
+      }
+      .result .sentence { margin: 0; font-size: 15px; opacity: 0.92; word-break: keep-all; }
+      .result .sentence strong { color: var(--lime); }
+
+      .breakdown {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px;
+      }
+      .breakdown div {
+        background: rgba(255,255,255,0.09);
+        border: 1px solid rgba(255,255,255,0.14);
+        border-radius: 14px; padding: 12px 14px;
+      }
+      .breakdown .k { font-size: 13px; opacity: 0.85; margin: 0 0 2px; }
+      .breakdown .v { font-size: 19px; font-weight: 800; margin: 0; font-variant-numeric: tabular-nums; word-break: keep-all; }
+      .breakdown .v.lime { color: var(--lime); }
+
+      /* 목표 */
+      .goal-head {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      }
+      .goal-head h2 { margin: 0; }
+      .bar {
+        height: 14px; border-radius: 99px; background: var(--track);
+        overflow: hidden; margin: 14px 0 8px;
+      }
+      .bar > div {
+        height: 100%; border-radius: 99px; background: var(--accent);
+        width: 0%; transition: width 0.35s ease;
+      }
+      .goal-line { margin: 0; font-size: 15px; word-break: keep-all; }
+      .goal-line strong { font-variant-numeric: tabular-nums; }
+      .need {
+        margin: 14px 0 0; padding: 14px 16px; border-radius: 14px;
+        background: var(--accent-soft); font-size: 15px; word-break: keep-all;
+      }
+      .need strong { font-size: 17px; font-variant-numeric: tabular-nums; }
+
+      /* 그래프 */
+      .chart-wrap { margin-top: 6px; }
+      .chart {
+        display: flex; align-items: flex-end; gap: 4px;
+        height: 180px; padding-top: 26px;
+        border-bottom: 2px solid var(--line);
+      }
+      .col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
+      .col .amt {
+        position: absolute; left: 50%; transform: translateX(-50%);
+        font-size: 11px; font-weight: 700; color: var(--muted);
+        white-space: nowrap; font-variant-numeric: tabular-nums;
+      }
+      .col .fill {
+        width: 100%; max-width: 44px; margin: 0 auto;
+        border-radius: 6px 6px 0 0; background: var(--accent-soft);
+        border: 1px solid var(--accent); border-bottom: 0;
+        min-height: 3px; transition: height 0.3s ease;
+      }
+      .col.last .fill { background: var(--accent); }
+      .col.last .amt { color: var(--accent); font-size: 12px; }
+      .xlabels { display: flex; gap: 4px; margin-top: 6px; }
+      .xlabels span {
+        flex: 1 1 0; min-width: 0; text-align: center;
+        font-size: 11px; color: var(--muted); white-space: nowrap;
+      }
+
+      .compare { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 15px; }
+      .compare th, .compare td { padding: 10px 6px; text-align: right; font-variant-numeric: tabular-nums; }
+      .compare th:first-child, .compare td:first-child { text-align: left; }
+      .compare thead th { color: var(--muted); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--line); }
+      .compare tbody tr { border-bottom: 1px solid var(--line); }
+      .compare tbody tr:last-child { border-bottom: 0; }
+      .compare tr.now td { font-weight: 800; }
+      .compare .plus { color: var(--accent); font-weight: 700; }
+
+      .note { color: var(--muted); font-size: 13px; margin: 16px 2px 0; word-break: keep-all; }
+      .stack { display: grid; gap: 16px; }
+      @media (prefers-reduced-motion: reduce) {
+        .bar > div, .col .fill { transition: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>매달 모으면, 얼마가 될까?</h1>
+      <p class="lead">숫자를 움직여 보세요. <strong>지금 200만 원</strong>에서 시작해 <strong>매달 20만 원</strong>씩 모으는 계획이 기본으로 들어 있어요.</p>
+
+      <div class="grid">
+        <section class="card inputs" aria-label="저축 계획 입력">
+          <h2>내 계획</h2>
+          <p class="sub">막대를 끌거나, 숫자를 직접 눌러 바꿀 수 있어요.</p>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="startNum">지금 가진 돈<span class="hint">이미 모아 둔 돈이에요</span></label>
+              <span class="num-wrap">
+                <input id="startNum" type="number" inputmode="numeric" min="0" max="100000" step="10" value="200" aria-label="지금 가진 돈, 만원 단위" />
+                <span class="unit">만원</span>
+              </span>
+            </div>
+            <input id="startRange" type="range" min="0" max="5000" step="10" value="200" aria-label="지금 가진 돈 조절" />
+            <div class="range-ends"><span>0원</span><span>5,000만원</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="monthlyNum">매달 넣을 돈<span class="hint">월급날마다 따로 빼 두는 돈이에요</span></label>
+              <span class="num-wrap">
+                <input id="monthlyNum" type="number" inputmode="numeric" min="0" max="10000" step="5" value="20" aria-label="매달 넣을 돈, 만원 단위" />
+                <span class="unit">만원</span>
+              </span>
+            </div>
+            <input id="monthlyRange" type="range" min="0" max="1000" step="5" value="20" aria-label="매달 넣을 돈 조절" />
+            <div class="range-ends"><span>0원</span><span>1,000만원</span></div>
+            <div class="chips" role="group" aria-label="매달 넣을 돈 빠른 선택">
+              <button type="button" data-monthly="20">20만원</button>
+              <button type="button" data-monthly="50">50만원</button>
+              <button type="button" data-monthly="100">100만원</button>
+              <button type="button" data-monthly="200">200만원</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="yearsNum">몇 년 동안<span class="hint">꾸준히 모으는 기간이에요</span></label>
+              <span class="num-wrap">
+                <input id="yearsNum" type="number" inputmode="numeric" min="1" max="40" step="1" value="10" aria-label="저축 기간, 년 단위" />
+                <span class="unit">년</span>
+              </span>
+            </div>
+            <input id="yearsRange" type="range" min="1" max="30" step="1" value="10" aria-label="저축 기간 조절" />
+            <div class="range-ends"><span>1년</span><span>30년</span></div>
+          </div>
+
+          <div class="field">
+            <div class="field-head">
+              <label for="rateNum">연 이자율<span class="hint">은행 적금 이자예요. 모르면 3%로 두세요</span></label>
+              <span class="num-wrap">
+                <input id="rateNum" type="number" inputmode="decimal" min="0" max="20" step="0.1" value="3" aria-label="연 이자율, 퍼센트 단위" />
+                <span class="unit">%</span>
+              </span>
+            </div>
+            <input id="rateRange" type="range" min="0" max="10" step="0.1" value="3" aria-label="연 이자율 조절" />
+            <div class="range-ends"><span>0% (이자 없음)</span><span>10%</span></div>
+          </div>
+        </section>
+
+        <div class="stack">
+          <section class="card result" aria-label="계산 결과">
+            <p class="when" id="whenLabel">10년 뒤에는</p>
+            <p class="total" id="totalOut" aria-live="polite">–</p>
+            <p class="sentence" id="sentenceOut"></p>
+            <div class="breakdown">
+              <div>
+                <p class="k">내가 직접 넣은 돈</p>
+                <p class="v" id="principalOut">–</p>
+              </div>
+              <div>
+                <p class="k">이자로 늘어난 돈</p>
+                <p class="v lime" id="interestOut">–</p>
+              </div>
+            </div>
+          </section>
+
+          <section class="card" aria-label="목표까지 얼마나 왔는지">
+            <div class="goal-head">
+              <h2>목표까지 얼마나 왔을까?</h2>
+              <span class="num-wrap">
+                <input id="goalNum" type="number" inputmode="decimal" min="0" max="1000" step="0.5" value="10" aria-label="목표 금액, 억원 단위" />
+                <span class="unit">억원 목표</span>
+              </span>
+            </div>
+            <div class="bar" role="progressbar" aria-label="목표 달성률" aria-valuemin="0" aria-valuemax="100" id="goalBar">
+              <div id="goalFill"></div>
+            </div>
+            <p class="goal-line" id="goalLine"></p>
+            <p class="need" id="needLine"></p>
+          </section>
+
+          <section class="card" aria-label="해마다 늘어나는 돈">
+            <h2>해마다 이렇게 늘어나요</h2>
+            <p class="sub" id="chartSub">막대 하나가 1년이에요.</p>
+            <div class="chart-wrap">
+              <div class="chart" id="chart"></div>
+              <div class="xlabels" id="xlabels"></div>
+            </div>
+          </section>
+
+          <section class="card" aria-label="매달 조금 더 넣으면">
+            <h2>매달 조금만 더 넣으면?</h2>
+            <p class="sub">같은 기간, 같은 이자율로 비교했어요.</p>
+            <table class="compare">
+              <thead>
+                <tr><th scope="col">매달 넣는 돈</th><th scope="col" id="compareWhen">10년 뒤</th><th scope="col">지금보다</th></tr>
+              </thead>
+              <tbody id="compareBody"></tbody>
+            </table>
+          </section>
+        </div>
+      </div>
+
+      <p class="note">계산 방식: 매달 말에 돈을 넣고, 이자는 매달 붙는다고 봤어요. 세금과 수수료는 빼지 않은 금액이라 실제 받는 돈은 조금 적을 수 있어요.</p>
+    </main>
+
+    <div class="sticky-total" aria-hidden="true">
+      <span class="k" id="stickyWhen">10년 뒤에는</span>
+      <span class="v" id="stickyTotal">–</span>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var $ = function (id) { return document.getElementById(id); };
+
+        var fields = {
+          start:   { num: $("startNum"),   range: $("startRange") },
+          monthly: { num: $("monthlyNum"), range: $("monthlyRange") },
+          years:   { num: $("yearsNum"),   range: $("yearsRange") },
+          rate:    { num: $("rateNum"),    range: $("rateRange") }
+        };
+        var goalNum = $("goalNum");
+        var chips = Array.prototype.slice.call(document.querySelectorAll("[data-monthly]"));
+
+        function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+        function readNum(input, fallback) {
+          var v = parseFloat(input.value);
+          return isFinite(v) ? v : fallback;
+        }
+
+        // 만원 단위 숫자를 "1억 2,345만원"처럼 읽기 쉽게
+        function fmtMan(man) {
+          man = Math.round(man);
+          if (man === 0) return "0원";
+          var sign = man < 0 ? "-" : "";
+          man = Math.abs(man);
+          var eok = Math.floor(man / 10000);
+          var rest = man % 10000;
+          var parts = [];
+          if (eok > 0) parts.push(eok.toLocaleString("ko-KR") + "억");
+          if (rest > 0 || eok === 0) parts.push(rest.toLocaleString("ko-KR") + "만");
+          return sign + parts.join(" ") + "원";
+        }
+        // 그래프 막대 위 짧은 표기
+        function fmtShort(man) {
+          man = Math.round(man);
+          if (man >= 10000) {
+            var eok = man / 10000;
+            return (Math.round(eok * 10) / 10).toLocaleString("ko-KR") + "억";
+          }
+          return man.toLocaleString("ko-KR") + "만";
+        }
+
+        // months개월 뒤 잔액 (만원 단위). 매달 말 입금, 월 복리.
+        function balanceAt(startMan, monthlyMan, annualRatePct, months) {
+          var r = annualRatePct / 100 / 12;
+          if (r === 0) return startMan + monthlyMan * months;
+          var growth = Math.pow(1 + r, months);
+          return startMan * growth + monthlyMan * ((growth - 1) / r);
+        }
+        // 목표를 채우는 데 필요한 매달 금액 (만원)
+        function neededMonthly(startMan, goalMan, annualRatePct, months) {
+          var r = annualRatePct / 100 / 12;
+          if (months <= 0) return 0;
+          if (r === 0) return (goalMan - startMan) / months;
+          var growth = Math.pow(1 + r, months);
+          return (goalMan - startMan * growth) / ((growth - 1) / r);
+        }
+
+        function paintRange(range) {
+          var min = parseFloat(range.min), max = parseFloat(range.max);
+          var v = clamp(parseFloat(range.value), min, max);
+          var pct = max > min ? ((v - min) / (max - min)) * 100 : 0;
+          range.style.setProperty("--fill", pct + "%");
+        }
+
+        function syncFromRange(key) {
+          var f = fields[key];
+          f.num.value = f.range.value;
+          paintRange(f.range);
+          render();
+        }
+        function syncFromNum(key) {
+          var f = fields[key];
+          var v = readNum(f.num, 0);
+          f.range.value = clamp(v, parseFloat(f.range.min), parseFloat(f.range.max));
+          paintRange(f.range);
+          render();
+        }
+
+        Object.keys(fields).forEach(function (key) {
+          fields[key].range.addEventListener("input", function () { syncFromRange(key); });
+          fields[key].num.addEventListener("input", function () { syncFromNum(key); });
+          paintRange(fields[key].range);
+        });
+        goalNum.addEventListener("input", render);
+
+        chips.forEach(function (chip) {
+          chip.addEventListener("click", function () {
+            fields.monthly.num.value = chip.getAttribute("data-monthly");
+            syncFromNum("monthly");
+          });
+        });
+
+        function render() {
+          var start = Math.max(0, readNum(fields.start.num, 0));
+          var monthly = Math.max(0, readNum(fields.monthly.num, 0));
+          var years = clamp(Math.round(readNum(fields.years.num, 10)), 1, 40);
+          var rate = clamp(readNum(fields.rate.num, 0), 0, 20);
+          var goalMan = Math.max(0, readNum(goalNum, 0)) * 10000;
+          var months = years * 12;
+
+          var total = balanceAt(start, monthly, rate, months);
+          var principal = start + monthly * months;
+          var interest = total - principal;
+
+          $("whenLabel").textContent = years + "년 뒤에는";
+          $("totalOut").textContent = "약 " + fmtMan(total);
+          $("stickyWhen").textContent = years + "년 뒤에는";
+          $("stickyTotal").textContent = "약 " + fmtMan(total);
+          $("sentenceOut").innerHTML =
+            "지금 <strong>" + fmtMan(start) + "</strong>에서 시작해 매달 <strong>" +
+            fmtMan(monthly) + "</strong>씩 " + years + "년 모으면, 연 " +
+            (Math.round(rate * 10) / 10) + "% 이자로 이만큼 돼요.";
+          $("principalOut").textContent = fmtMan(principal);
+          $("interestOut").textContent = interest > 0.5 ? "+ " + fmtMan(interest) : "0원";
+
+          chips.forEach(function (chip) {
+            chip.setAttribute("aria-pressed",
+              String(parseFloat(chip.getAttribute("data-monthly")) === monthly));
+          });
+
+          // 목표
+          var pct = goalMan > 0 ? (total / goalMan) * 100 : 0;
+          $("goalFill").style.width = clamp(pct, 0, 100) + "%";
+          $("goalBar").setAttribute("aria-valuenow", String(Math.round(clamp(pct, 0, 100))));
+          if (goalMan <= 0) {
+            $("goalLine").textContent = "목표 금액을 넣어 보세요.";
+            $("needLine").textContent = "";
+          } else if (total >= goalMan) {
+            $("goalLine").innerHTML =
+              "목표 <strong>" + fmtMan(goalMan) + "</strong>을 채우고도 <strong>" +
+              fmtMan(total - goalMan) + "</strong>이 남아요. 달성률 " +
+              (Math.round(pct * 10) / 10) + "%예요.";
+            $("needLine").innerHTML = "지금 계획 그대로 가면 목표를 넘어요. 잘하고 있어요.";
+          } else {
+            $("goalLine").innerHTML =
+              "목표 <strong>" + fmtMan(goalMan) + "</strong>의 <strong>" +
+              (Math.round(pct * 10) / 10) + "%</strong>까지 가요. 아직 <strong>" +
+              fmtMan(goalMan - total) + "</strong>이 모자라요.";
+            var need = neededMonthly(start, goalMan, rate, months);
+            $("needLine").innerHTML =
+              years + "년 안에 " + fmtMan(goalMan) + "을 채우려면 매달 <strong>" +
+              fmtMan(Math.ceil(need)) + "</strong>씩 넣어야 해요." +
+              (need > monthly
+                ? " 지금보다 매달 " + fmtMan(Math.ceil(need - monthly)) + "을 더 모아야 한다는 뜻이에요."
+                : "");
+          }
+
+          // 해마다 그래프
+          var yearly = [];
+          for (var y = 1; y <= years; y++) {
+            yearly.push(balanceAt(start, monthly, rate, y * 12));
+          }
+          var maxVal = Math.max.apply(null, yearly.concat([1]));
+          var chartHtml = "", xHtml = "";
+          yearly.forEach(function (val, i) {
+            var h = Math.max(1.5, (val / maxVal) * 100);
+            var isLast = i === yearly.length - 1;
+            // 기간이 길면 5년마다만 표시해 글자가 겹치지 않게
+            var showLabel = isLast || years <= 10 ||
+              ((i + 1) % 5 === 0 && years - (i + 1) >= 3);
+            chartHtml +=
+              '<div class="col' + (isLast ? " last" : "") + '" title="' + (i + 1) + "년 뒤 약 " + fmtMan(val) + '">' +
+              (showLabel ? '<span class="amt" style="bottom:calc(' + h + '% + 4px)">' + fmtShort(val) + "</span>" : "") +
+              '<div class="fill" style="height:' + h + '%"></div></div>';
+            xHtml += "<span>" + (showLabel ? (i + 1) + "년" : "") + "</span>";
+          });
+          $("chart").innerHTML = chartHtml;
+          $("xlabels").innerHTML = xHtml;
+          $("chartSub").textContent =
+            "막대 하나가 1년이에요. 마지막 막대가 " + years + "년 뒤, 약 " + fmtMan(total) + "이에요.";
+
+          // 조금 더 넣으면 비교
+          $("compareWhen").textContent = years + "년 뒤";
+          var steps = [0, 10, 30, 50];
+          $("compareBody").innerHTML = steps.map(function (extra) {
+            var m = monthly + extra;
+            var t = balanceAt(start, m, rate, months);
+            var diff = t - total;
+            return '<tr' + (extra === 0 ? ' class="now"' : "") + ">" +
+              "<td>매달 " + fmtMan(m) + (extra === 0 ? " (지금 계획)" : "") + "</td>" +
+              "<td>약 " + fmtMan(t) + "</td>" +
+              '<td class="' + (diff > 0.5 ? "plus" : "") + '">' +
+              (diff > 0.5 ? "+ " + fmtMan(diff) : "—") + "</td></tr>";
+          }).join("");
+        }
+
+        render();
+      })();
+    </script>
+  </body>
+</html>
