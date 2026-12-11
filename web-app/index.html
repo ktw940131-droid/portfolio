@@ -1,0 +1,794 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-title" content="저축·호칭" />
+<meta name="theme-color" content="#0b6e4f" />
+<link rel="icon" href="data:," />
+<title>저축·호칭 계산기 앱</title>
+<script id="hatch-space-target">
+  (() => {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const root = document.documentElement;
+    const target = params.get("hatch_target");
+    if (target === "tv" || target === "charm") root.dataset.hatchTarget = target;
+    const widget = params.get("hatch_view") === "widget";
+    root.dataset.hatchView = widget ? "widget" : "app";
+    if (widget) {
+      root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+      root.dataset.hatchInstance = params.get("hatch_instance") || "";
+      const sizes = ["small", "medium", "large", "watch", "watch_round"];
+      root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+      const style = document.createElement("style");
+      style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+      document.head.prepend(style);
+    }
+  })();
+</script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#eef2f0; --surface:#ffffff; --surface2:#f4f7f5;
+    --ink:#16211c; --sub:#5c6b63; --line:#dde6e0;
+    --green:#0b6e4f; --green-soft:#e0f0e8; --green-ink:#085c42;
+    --violet:#5b4bc4; --violet-soft:#e9e6fb; --violet-ink:#46379e;
+    --amber:#b45309; --track:#d8e2dc;
+    --shadow:0 10px 30px rgba(18,40,30,.08);
+    --tabbar-h:76px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1411; --surface:#18211c; --surface2:#1e2a23;
+      --ink:#eef4f0; --sub:#a3b5aa; --line:#2a3a31;
+      --green:#2fbf8f; --green-soft:#14342a; --green-ink:#7fe3c0;
+      --violet:#a99bff; --violet-soft:#29234d; --violet-ink:#c6bcff;
+      --amber:#f5b15c; --track:#2c3d34;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html{scrollbar-gutter:stable;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    line-height:1.5; word-break:keep-all;
+  }
+  button,input{font:inherit; color:inherit;}
+  button{cursor:pointer;}
+  button:focus-visible, input:focus-visible, summary:focus-visible{outline:3px solid var(--amber); outline-offset:2px;}
+
+  .app{max-width:600px; margin:0 auto; padding:20px 16px calc(var(--tabbar-h) + 28px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));}
+  .panel[hidden]{display:none;}
+  h1{font-size:26px; line-height:1.25; margin:4px 0 6px; letter-spacing:-.02em;}
+  .lede{margin:0 0 18px; color:var(--sub); font-size:15px;}
+  .card{background:var(--surface); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); padding:20px;}
+  .card + .card{margin-top:14px;}
+
+  /* ---------- savings ---------- */
+  .result-card{background:linear-gradient(150deg, var(--green) 0%, #084f39 100%); color:#fff; border:none;}
+  @media (prefers-color-scheme: dark){ .result-card{background:linear-gradient(150deg,#145c44,#0b3d2d);} }
+  .result-label{font-size:14px; opacity:.85; margin:0;}
+  .result-amount{font-size:40px; font-weight:800; letter-spacing:-.03em; line-height:1.15; margin:4px 0 2px; font-variant-numeric:tabular-nums;}
+  .result-exact{font-size:13px; opacity:.8; margin:0 0 16px; font-variant-numeric:tabular-nums;}
+  .goal-row{display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:14px;}
+  .goal-row b{font-size:20px; font-variant-numeric:tabular-nums;}
+  .bar{height:12px; border-radius:99px; background:rgba(255,255,255,.25); overflow:hidden; margin-top:8px;}
+  .bar > div{height:100%; width:0; border-radius:99px; background:#ffd166; transition:width .35s ease;}
+  .goal-note{font-size:13px; opacity:.85; margin:8px 0 0;}
+
+  .field{padding:14px 0; border-bottom:1px solid var(--line);}
+  .field:first-child{padding-top:2px;}
+  .field:last-child{border-bottom:none; padding-bottom:2px;}
+  .field-head{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:6px;}
+  .field-head label{font-weight:700; font-size:16px;}
+  .field-head .hint{display:block; font-weight:400; font-size:13px; color:var(--sub);}
+  .num-wrap{display:flex; align-items:center; gap:6px; background:var(--surface2); border:1px solid var(--line); border-radius:14px; padding:0 12px; min-height:48px;}
+  .num-wrap input{width:92px; border:none; background:none; text-align:right; font-size:18px; font-weight:800; font-variant-numeric:tabular-nums; min-height:46px; padding:0;}
+  .num-wrap input:focus{outline:none;}
+  .num-wrap:focus-within{outline:3px solid var(--amber); outline-offset:2px;}
+  .num-wrap span{color:var(--sub); font-size:14px; font-weight:600; white-space:nowrap;}
+  input[type="range"]{width:100%; height:36px; accent-color:var(--green); margin:0;}
+  .chips{display:flex; flex-wrap:wrap; gap:8px; margin-top:4px;}
+  .chip{min-height:40px; padding:8px 16px; border-radius:99px; border:1px solid var(--line); background:var(--surface2); font-weight:700; font-size:14px;}
+  .chip[aria-pressed="true"]{background:var(--green); border-color:var(--green); color:#fff;}
+  @media (prefers-color-scheme: dark){ .chip[aria-pressed="true"]{color:#06231a;} }
+
+  .stats{display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;}
+  .stat{background:var(--surface2); border-radius:16px; padding:14px 12px; text-align:center;}
+  .stat .k{font-size:12.5px; color:var(--sub); margin:0 0 4px;}
+  .stat .v{font-size:16.5px; font-weight:800; margin:0; letter-spacing:-.02em; font-variant-numeric:tabular-nums;}
+  .tip{margin:14px 0 0; font-size:15px; background:var(--green-soft); color:var(--green-ink); border-radius:14px; padding:13px 15px;}
+  .tip b{font-variant-numeric:tabular-nums;}
+
+  .chart-title{font-size:16px; font-weight:800; margin:0 0 4px;}
+  .chart-sub{font-size:13px; color:var(--sub); margin:0 0 14px;}
+  .chart{display:flex; align-items:flex-end; gap:3px; height:130px; border-bottom:2px solid var(--line); padding-top:6px;}
+  .chart .col{flex:1; min-width:0; display:flex; flex-direction:column; justify-content:flex-end; height:100%;}
+  .chart .fill{background:var(--green); border-radius:5px 5px 0 0; opacity:.88; min-height:3px;}
+  .chart .col:last-child .fill{background:#e8a13a; opacity:1;}
+  .chart-axis{display:flex; justify-content:space-between; font-size:12.5px; color:var(--sub); margin-top:7px; font-variant-numeric:tabular-nums;}
+
+  /* ---------- family ---------- */
+  .seg{display:grid; grid-template-columns:1fr 1fr; gap:6px; background:var(--surface2); border:1px solid var(--line); border-radius:16px; padding:6px;}
+  .seg button{min-height:52px; border:none; border-radius:12px; background:transparent; font-size:17px; font-weight:800; color:var(--sub);}
+  .seg button[aria-pressed="true"]{background:var(--violet); color:#fff; box-shadow:0 4px 14px rgba(91,75,196,.35);}
+  @media (prefers-color-scheme: dark){ .seg button[aria-pressed="true"]{color:#171233;} }
+  .seg-label{font-weight:700; margin:0 0 10px; font-size:16px;}
+
+  .title-card{background:linear-gradient(150deg, var(--violet) 0%, #3d2f96 100%); color:#fff; border:none; text-align:center; padding:26px 20px;}
+  @media (prefers-color-scheme: dark){ .title-card{background:linear-gradient(150deg,#4a3db0,#2e2470);} }
+  .chain-desc{font-size:14.5px; opacity:.88; margin:0; min-height:22px;}
+  .big-title{font-size:42px; font-weight:800; letter-spacing:-.02em; line-height:1.2; margin:8px 0 10px;}
+  .pills{display:flex; justify-content:center; flex-wrap:wrap; gap:8px;}
+  .pill{background:rgba(255,255,255,.18); border:1px solid rgba(255,255,255,.35); border-radius:99px; padding:6px 14px; font-size:14px; font-weight:700;}
+  .title-note{font-size:13.5px; opacity:.85; margin:12px 0 0;}
+
+  .chain{display:flex; flex-wrap:wrap; align-items:center; gap:7px; min-height:44px;}
+  .chain .me,.chain .step{border-radius:99px; padding:9px 15px; font-weight:800; font-size:15px;}
+  .chain .me{background:var(--ink); color:var(--bg);}
+  .chain .step{background:var(--violet-soft); color:var(--violet-ink);}
+  .chain .arrow{color:var(--sub); font-weight:700;}
+  .chain .empty{color:var(--sub); font-size:14.5px;}
+  .chain-actions{display:flex; gap:8px; margin-top:14px;}
+  .chain-actions button{flex:1; min-height:48px; border-radius:14px; border:1px solid var(--line); background:var(--surface2); font-weight:800; font-size:15px;}
+  .chain-actions button:disabled{opacity:.4; cursor:default;}
+
+  .rel-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:9px;}
+  .rel-grid button{min-height:58px; border-radius:16px; border:1px solid var(--line); background:var(--surface2); font-size:17px; font-weight:800; padding:8px 4px;}
+  .rel-grid button:active{background:var(--violet-soft); color:var(--violet-ink); border-color:var(--violet);}
+  .rel-grid button.spouse{background:var(--violet-soft); color:var(--violet-ink); border-color:transparent;}
+  .grid-label{font-weight:700; margin:0 0 10px; font-size:16px;}
+  .grid-label .hint{font-weight:400; font-size:13px; color:var(--sub); display:block;}
+
+  .examples{display:flex; flex-wrap:wrap; gap:8px;}
+  .examples button{min-height:44px; padding:9px 16px; border-radius:99px; border:1px dashed var(--violet); background:transparent; color:var(--violet-ink); font-weight:700; font-size:14.5px;}
+
+  /* ---------- home screen help ---------- */
+  details.help{margin-top:14px; background:var(--surface); border:1px solid var(--line); border-radius:22px; box-shadow:var(--shadow); padding:4px 20px;}
+  details.help summary{min-height:52px; display:flex; align-items:center; font-weight:800; font-size:16px; cursor:pointer; list-style:none;}
+  details.help summary::-webkit-details-marker{display:none;}
+  details.help summary::after{content:"▾"; margin-left:auto; color:var(--sub);}
+  details.help[open] summary::after{content:"▴";}
+  details.help .help-body{padding:0 0 18px; font-size:14.5px; color:var(--sub);}
+  details.help .help-body p{margin:0 0 10px;}
+  details.help .help-body b{color:var(--ink);}
+
+  /* ---------- bottom tab bar ---------- */
+  .tabbar{
+    position:fixed; left:0; right:0; bottom:0; z-index:20;
+    background:color-mix(in srgb, var(--surface) 92%, transparent);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  .tabbar-inner{max-width:600px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:10px 14px;}
+  .tab{
+    min-height:58px; border-radius:18px; border:2px solid var(--line); background:var(--surface2);
+    display:flex; align-items:center; justify-content:center; gap:9px;
+    font-size:17px; font-weight:800; color:var(--sub);
+  }
+  .tab svg{width:24px; height:24px; flex:none;}
+  .tab[aria-selected="true"][data-tab="savings"]{background:var(--green); border-color:var(--green); color:#fff;}
+  .tab[aria-selected="true"][data-tab="family"]{background:var(--violet); border-color:var(--violet); color:#fff;}
+  @media (prefers-color-scheme: dark){
+    .tab[aria-selected="true"][data-tab="savings"]{color:#06231a;}
+    .tab[aria-selected="true"][data-tab="family"]{color:#171233;}
+  }
+
+  @media (max-width:380px){
+    .result-amount{font-size:34px;}
+    .big-title{font-size:36px;}
+    .stats{grid-template-columns:1fr;}
+    .stat{display:flex; justify-content:space-between; align-items:center; text-align:left; padding:12px 14px;}
+    .stat .k{margin:0;}
+  }
+  @media (prefers-reduced-motion: reduce){ .bar > div{transition:none;} }
+
+  /* ---------- widget ---------- */
+  .widget{display:none;}
+  html[data-hatch-view="widget"] .app,
+  html[data-hatch-view="widget"] .tabbar{display:none;}
+  html[data-hatch-view="widget"] body{background:transparent;}
+  html[data-hatch-view="widget"] .widget{
+    display:flex; flex-direction:column; justify-content:center; gap:4px;
+    height:100dvh; padding:16px 24px; color:var(--ink);
+  }
+  .widget .w-tag{font-size:11px; letter-spacing:.06em; font-weight:700; color:var(--green-ink); text-transform:uppercase; margin:0;}
+  .widget .w-value{font-size:30px; line-height:34px; font-weight:600; margin:0; letter-spacing:-.02em;}
+  .widget .w-sub{font-size:13px; line-height:18px; color:var(--sub); margin:0;}
+  .widget .w-bar{height:8px; border-radius:99px; background:var(--track); overflow:hidden; margin-top:8px;}
+  .widget .w-bar > div{height:100%; width:3.1%; background:var(--green); border-radius:99px;}
+  .widget .w-extra{display:none;}
+  html[data-hatch-size="large"] .widget .w-value{font-size:48px; line-height:52px;}
+  html[data-hatch-size="large"] .widget .w-extra{display:block; margin-top:14px; font-size:14px; line-height:20px; color:var(--sub);}
+  html[data-hatch-size="large"] .widget .w-extra b{color:var(--violet-ink);}
+  html[data-hatch-size="medium"] .widget .w-extra{display:block; margin-top:8px; font-size:13px; line-height:18px; color:var(--sub);}
+  html[data-hatch-size="medium"] .widget .w-extra b{color:var(--violet-ink);}
+  .widget .w-sub-short{display:none;}
+  html[data-hatch-size="small"] .widget{padding:16px 18px; gap:2px;}
+  html[data-hatch-size="small"] .widget .w-value{font-size:20px; line-height:26px; white-space:nowrap;}
+  html[data-hatch-size="small"] .widget .w-sub-long{display:none;}
+  html[data-hatch-size="small"] .widget .w-sub-short{display:inline;}
+  html[data-hatch-size="watch"] .widget, html[data-hatch-size="watch_round"] .widget{color:#fff; text-align:center; align-items:center; padding:12px;}
+  html[data-hatch-size="watch"] .widget .w-sub-long, html[data-hatch-size="watch_round"] .widget .w-sub-long{display:none;}
+  html[data-hatch-size="watch"] .widget .w-sub-short, html[data-hatch-size="watch_round"] .widget .w-sub-short{display:inline;}
+  html[data-hatch-size="watch"] .w-sub, html[data-hatch-size="watch_round"] .w-sub{color:#c9d6ce;}
+</style>
+</head>
+<body>
+
+<main class="app">
+
+  <!-- ================= 저축 계산기 ================= -->
+  <section class="panel" id="panel-savings" aria-label="저축 계산기">
+    <h1>저축 계산기</h1>
+    <p class="lede">지금 돈에 매달 조금씩 더하면, 나중에 얼마가 될까요? 숫자를 바꿔 보세요.</p>
+
+    <div class="card result-card" aria-live="polite">
+      <p class="result-label" id="result-label">10년 뒤 예상 금액</p>
+      <p class="result-amount" id="result-amount">약 3,065만 원</p>
+      <p class="result-exact" id="result-exact"></p>
+      <div class="goal-row">
+        <span id="goal-label">목표 10억 원의</span>
+        <b id="goal-pct">3.1%</b>
+      </div>
+      <div class="bar" role="img" id="goal-bar-wrap" aria-label="목표 달성률"><div id="goal-bar"></div></div>
+      <p class="goal-note" id="goal-note"></p>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <div class="field-head">
+          <label for="in-principal">지금 있는 돈</label>
+          <div class="num-wrap"><input id="in-principal" type="number" inputmode="numeric" min="0" max="100000" step="10" value="200"><span>만 원</span></div>
+        </div>
+        <input type="range" id="rg-principal" min="0" max="5000" step="10" value="200" aria-label="지금 있는 돈 조절">
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="in-monthly">매달 넣는 돈</label>
+          <div class="num-wrap"><input id="in-monthly" type="number" inputmode="numeric" min="0" max="10000" step="5" value="20"><span>만 원</span></div>
+        </div>
+        <input type="range" id="rg-monthly" min="0" max="300" step="5" value="20" aria-label="매달 넣는 돈 조절">
+        <div class="chips" id="monthly-chips">
+          <button type="button" class="chip" data-monthly="10">10만 원</button>
+          <button type="button" class="chip" data-monthly="20">20만 원</button>
+          <button type="button" class="chip" data-monthly="50">50만 원</button>
+          <button type="button" class="chip" data-monthly="100">100만 원</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="in-years">모으는 기간</label>
+          <div class="num-wrap"><input id="in-years" type="number" inputmode="numeric" min="1" max="50" step="1" value="10"><span>년</span></div>
+        </div>
+        <input type="range" id="rg-years" min="1" max="30" step="1" value="10" aria-label="모으는 기간 조절">
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="in-rate">연이자 <span class="hint">은행 이자처럼 1년에 붙는 비율</span></label>
+          <div class="num-wrap"><input id="in-rate" type="number" inputmode="decimal" min="0" max="30" step="0.1" value="3"><span>%</span></div>
+        </div>
+        <input type="range" id="rg-rate" min="0" max="10" step="0.1" value="3" aria-label="연이자 조절">
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="in-goal">목표 금액</label>
+          <div class="num-wrap"><input id="in-goal" type="number" inputmode="decimal" min="0.1" max="1000" step="0.5" value="10"><span>억 원</span></div>
+        </div>
+        <input type="range" id="rg-goal" min="1" max="30" step="0.5" value="10" aria-label="목표 금액 조절">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="stats">
+        <div class="stat"><p class="k">내가 넣은 돈</p><p class="v" id="stat-put">—</p></div>
+        <div class="stat"><p class="k">붙은 이자</p><p class="v" id="stat-interest">—</p></div>
+        <div class="stat"><p class="k">목표까지 부족</p><p class="v" id="stat-short">—</p></div>
+      </div>
+      <p class="tip" id="savings-tip"></p>
+    </div>
+
+    <div class="card">
+      <p class="chart-title">해마다 돈이 자라는 모습</p>
+      <p class="chart-sub" id="chart-sub"></p>
+      <div class="chart" id="chart" aria-hidden="true"></div>
+      <div class="chart-axis"><span>지금</span><span id="chart-end"></span></div>
+    </div>
+  </section>
+
+  <!-- ================= 호칭 계산기 ================= -->
+  <section class="panel" id="panel-family" aria-label="호칭 계산기" hidden>
+    <h1>호칭 계산기</h1>
+    <p class="lede">내 성별을 고르고, 관계를 한 사람씩 이어 붙여 보세요. 뭐라고 부르는지 바로 알려줘요.</p>
+
+    <div class="card">
+      <p class="seg-label" id="gender-label">나는</p>
+      <div class="seg" role="group" aria-labelledby="gender-label">
+        <button type="button" id="gender-m" aria-pressed="true">남자</button>
+        <button type="button" id="gender-f" aria-pressed="false">여자</button>
+      </div>
+    </div>
+
+    <div class="card title-card" aria-live="polite">
+      <p class="chain-desc" id="chain-desc">아래에서 관계를 눌러 보세요</p>
+      <p class="big-title" id="big-title">나</p>
+      <div class="pills">
+        <span class="pill" id="pill-chon">본인</span>
+        <span class="pill" id="pill-call">부르는 말: 나</span>
+      </div>
+      <p class="title-note" id="title-note"></p>
+    </div>
+
+    <div class="card">
+      <p class="grid-label">이어 붙인 관계</p>
+      <div class="chain" id="chain"></div>
+      <div class="chain-actions">
+        <button type="button" id="btn-undo">한 단계 지우기</button>
+        <button type="button" id="btn-reset">처음부터</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <p class="grid-label">다음 사람 고르기 <span class="hint" id="grid-hint">지금 사람의 어떤 관계인가요?</span></p>
+      <div class="rel-grid" id="rel-grid"></div>
+    </div>
+
+    <div class="card">
+      <p class="grid-label">헷갈리는 예시 눌러 보기</p>
+      <div class="examples" id="examples">
+        <button type="button" data-ex="dangsuk">당숙은 누구?</button>
+        <button type="button" data-ex="gojong">고종사촌</button>
+        <button type="button" data-ex="cheohyeong">처형</button>
+        <button type="button" data-ex="sinui">시누이</button>
+        <button type="button" data-ex="oesamchon">외삼촌</button>
+        <button type="button" data-ex="hyeongsu">형수</button>
+      </div>
+    </div>
+  </section>
+
+  <details class="help">
+    <summary>홈 화면에 추가해서 앱처럼 쓰기</summary>
+    <div class="help-body">
+      <p><b>안드로이드 (크롬)</b> — 오른쪽 위 점 세 개 메뉴를 누르고 <b>“홈 화면에 추가”</b> 또는 <b>“앱 설치”</b>를 고르세요.</p>
+      <p><b>아이폰 (사파리)</b> — 아래쪽 공유 버튼(네모에 화살표)을 누르고 <b>“홈 화면에 추가”</b>를 고르세요.</p>
+      <p>그러면 홈 화면에 아이콘이 생겨서, 앱처럼 눌러서 바로 열 수 있어요.</p>
+    </div>
+  </details>
+</main>
+
+<nav class="tabbar" aria-label="계산기 고르기">
+  <div class="tabbar-inner" role="tablist">
+    <button type="button" class="tab" role="tab" data-tab="savings" aria-selected="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15 9.2c-.6-.9-1.7-1.2-3-1.2-1.7 0-3 .9-3 2.1 0 2.9 6 1.6 6 4 0 1.2-1.3 2.1-3 2.1-1.3 0-2.4-.4-3-1.3"/></svg>
+      저축 계산기
+    </button>
+    <button type="button" class="tab" role="tab" data-tab="family" aria-selected="false">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19.5c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5"/><circle cx="17" cy="9" r="2.6"/><path d="M15.8 14.7c2.3.2 4 1.6 4.7 4.3"/></svg>
+      호칭 계산기
+    </button>
+  </div>
+</nav>
+
+<section class="widget" aria-label="저축 목표 요약">
+  <p class="w-tag">저축 목표</p>
+  <p class="w-value">약 3,065만 원</p>
+  <p class="w-sub"><span class="w-sub-long">지금 200만 원 + 매달 20만 원, 10년 뒤 · 목표 10억 원의 3.1%</span><span class="w-sub-short">매달 20만 원 · 10년 뒤<br>목표 10억 원의 3.1%</span></p>
+  <div class="w-bar"><div></div></div>
+  <p class="w-extra">호칭 계산기도 함께 있어요. 예: 아버지의 사촌형제는 <b>당숙</b>(5촌)</p>
+</section>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= tabs ================= */
+  var tabs = document.querySelectorAll(".tab");
+  function showTab(name){
+    tabs.forEach(function(t){ t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"); });
+    document.getElementById("panel-savings").hidden = name !== "savings";
+    document.getElementById("panel-family").hidden = name !== "family";
+    window.scrollTo({top:0, behavior:"instant"});
+  }
+  tabs.forEach(function(t){ t.addEventListener("click", function(){ showTab(t.dataset.tab); }); });
+
+  /* ================= savings ================= */
+  var $ = function(id){ return document.getElementById(id); };
+  var fields = {
+    principal: { input: $("in-principal"), range: $("rg-principal") },
+    monthly:   { input: $("in-monthly"),   range: $("rg-monthly") },
+    years:     { input: $("in-years"),     range: $("rg-years") },
+    rate:      { input: $("in-rate"),      range: $("rg-rate") },
+    goal:      { input: $("in-goal"),      range: $("rg-goal") }
+  };
+
+  function num(v, fallback){
+    var n = parseFloat(String(v).replace(/,/g,""));
+    return isFinite(n) ? n : fallback;
+  }
+  function clamp(n, lo, hi){ return Math.min(hi, Math.max(lo, n)); }
+
+  /* 만원 단위 숫자를 한국말 금액으로 */
+  function fmtMan(man){
+    man = Math.round(man);
+    if (man >= 10000){
+      var eok = Math.floor(man / 10000), rest = man % 10000;
+      return eok.toLocaleString("ko-KR") + "억" + (rest ? " " + rest.toLocaleString("ko-KR") + "만" : "") + " 원";
+    }
+    return man.toLocaleString("ko-KR") + "만 원";
+  }
+
+  function calcSavings(){
+    var principal = clamp(num(fields.principal.input.value, 0), 0, 1000000);   /* 만원 */
+    var monthly   = clamp(num(fields.monthly.input.value, 0), 0, 100000);      /* 만원 */
+    var years     = clamp(Math.round(num(fields.years.input.value, 10)), 1, 50);
+    var rate      = clamp(num(fields.rate.input.value, 0), 0, 30);             /* % */
+    var goalEok   = clamp(num(fields.goal.input.value, 10), 0.1, 10000);
+    var goalMan   = goalEok * 10000;
+
+    var r = rate / 100 / 12, months = years * 12;
+    var growth = Math.pow(1 + r, months);
+    var future = principal * growth + (r > 0 ? monthly * (growth - 1) / r : monthly * months);
+    var put = principal + monthly * months;
+    var interest = future - put;
+    var pct = goalMan > 0 ? future / goalMan * 100 : 0;
+    var short = Math.max(0, goalMan - future);
+
+    $("result-label").textContent = years + "년 뒤 예상 금액";
+    $("result-amount").textContent = "약 " + fmtMan(future);
+    $("result-exact").textContent = "정확히는 약 " + Math.round(future * 10000).toLocaleString("ko-KR") + "원이에요 (매달 말에 넣고, 이자는 매달 붙는다고 계산)";
+    $("goal-label").textContent = "목표 " + fmtMan(goalMan) + "의";
+    $("goal-pct").textContent = (pct >= 100 ? Math.round(pct).toLocaleString("ko-KR") : pct.toFixed(1)) + "%";
+    $("goal-bar").style.width = clamp(pct, pct > 0 ? 1.5 : 0, 100) + "%";
+    $("goal-bar-wrap").setAttribute("aria-label", "목표 달성률 " + pct.toFixed(1) + "%");
+    $("goal-note").textContent = short > 0
+      ? "목표까지 " + fmtMan(short) + "이 더 필요해요."
+      : "목표를 넘었어요. 축하해요!";
+
+    $("stat-put").textContent = fmtMan(put);
+    $("stat-interest").textContent = fmtMan(interest);
+    $("stat-short").textContent = short > 0 ? fmtMan(short) : "없어요";
+
+    /* 목표를 채우려면 매달 얼마가 필요한지 */
+    var need = goalMan - principal * growth;
+    var required = need <= 0 ? 0 : (r > 0 ? need * r / (growth - 1) : need / months);
+    var tip = $("savings-tip");
+    if (required <= 0){
+      tip.innerHTML = "지금 돈만 그대로 둬도 " + years + "년 뒤에 목표를 넘어요.";
+    } else if (monthly >= required){
+      tip.innerHTML = "지금처럼 매달 <b>" + fmtMan(monthly) + "</b>씩 넣으면 " + years + "년 안에 목표에 닿아요.";
+    } else {
+      tip.innerHTML = years + "년 안에 목표 " + fmtMan(goalMan) + "을 채우려면 매달 약 <b>" + fmtMan(required) + "</b>씩 넣어야 해요. 지금보다 <b>" + fmtMan(required - monthly) + "</b> 더 넣는 셈이에요.";
+    }
+
+    /* 연도별 그래프 */
+    var chart = $("chart");
+    chart.innerHTML = "";
+    var balances = [principal];
+    var bal = principal;
+    for (var y = 1; y <= years; y++){
+      for (var m = 0; m < 12; m++){ bal = bal * (1 + r) + monthly; }
+      balances.push(bal);
+    }
+    var max = Math.max.apply(null, balances.concat([1]));
+    balances.forEach(function(b, i){
+      var col = document.createElement("div"); col.className = "col";
+      var fill = document.createElement("div"); fill.className = "fill";
+      fill.style.height = Math.max(2, b / max * 100) + "%";
+      fill.title = (i === 0 ? "지금" : i + "년 뒤") + ": 약 " + fmtMan(b);
+      col.appendChild(fill); chart.appendChild(col);
+    });
+    $("chart-sub").textContent = "지금 " + fmtMan(principal) + "에서 시작해 " + years + "년 뒤 약 " + fmtMan(future) + "이 돼요. 마지막 막대가 " + years + "년 뒤예요.";
+    $("chart-end").textContent = years + "년 뒤 · 약 " + fmtMan(future);
+
+    /* 빠른 선택 칩 상태 */
+    document.querySelectorAll("#monthly-chips .chip").forEach(function(c){
+      c.setAttribute("aria-pressed", parseFloat(c.dataset.monthly) === monthly ? "true" : "false");
+    });
+  }
+
+  Object.keys(fields).forEach(function(key){
+    var f = fields[key];
+    f.input.addEventListener("input", function(){
+      var v = num(f.input.value, NaN);
+      if (isFinite(v)) f.range.value = clamp(v, parseFloat(f.range.min), parseFloat(f.range.max));
+      calcSavings();
+    });
+    f.input.addEventListener("change", function(){
+      var v = clamp(num(f.input.value, parseFloat(f.range.value)), parseFloat(f.input.min || 0), parseFloat(f.input.max || 1e9));
+      f.input.value = v; f.range.value = clamp(v, parseFloat(f.range.min), parseFloat(f.range.max));
+      calcSavings();
+    });
+    f.range.addEventListener("input", function(){
+      f.input.value = f.range.value;
+      calcSavings();
+    });
+  });
+  document.querySelectorAll("#monthly-chips .chip").forEach(function(c){
+    c.addEventListener("click", function(){
+      fields.monthly.input.value = c.dataset.monthly;
+      fields.monthly.range.value = c.dataset.monthly;
+      calcSavings();
+    });
+  });
+  calcSavings();
+
+  /* ================= family titles ================= */
+  var myGender = "M";           /* M 남자, F 여자 */
+  var path = [];                /* 관계 코드 목록 */
+  var GENDER = { FA:"M", MO:"F", SON:"M", DAU:"F", OB:"M", YB:"M", OS:"F", YS:"F", HUS:"M", WIF:"F" };
+  var COST   = { FA:1, MO:1, SON:1, DAU:1, OB:2, YB:2, OS:2, YS:2, HUS:0, WIF:0 };
+
+  function stepLabel(code, prevGender){
+    switch(code){
+      case "FA": return "아버지";
+      case "MO": return "어머니";
+      case "SON": return "아들";
+      case "DAU": return "딸";
+      case "OB": return prevGender === "F" ? "오빠" : "형";
+      case "OS": return prevGender === "F" ? "언니" : "누나";
+      case "YB": return "남동생";
+      case "YS": return "여동생";
+      case "HUS": return "남편";
+      case "WIF": return "아내";
+    }
+    return code;
+  }
+  function currentGender(){
+    return path.length ? GENDER[path[path.length - 1]] : myGender;
+  }
+  function chainText(){
+    var g = myGender, parts = [];
+    path.forEach(function(code){ parts.push(stepLabel(code, g)); g = GENDER[code]; });
+    return parts;
+  }
+
+  /* 호칭 찾기: [호칭, 부르는 말, 설명, 촌수(직접 지정할 때만)] */
+  function lookup(p, me){
+    var k = p.join(",");
+    var M = me === "M";
+    var T = {
+      "": ["나", "나", "", 0],
+      "FA": ["아버지", "아버지", ""], "MO": ["어머니", "어머니", ""],
+      "SON": ["아들", "아들", ""], "DAU": ["딸", "딸", ""],
+      "OB": M ? ["형", "형", ""] : ["오빠", "오빠", ""],
+      "OS": M ? ["누나", "누나", ""] : ["언니", "언니", ""],
+      "YB": ["남동생", "동생 이름", ""], "YS": ["여동생", "동생 이름", ""],
+      "WIF": ["아내", "여보", "", 0], "HUS": ["남편", "여보", "", 0],
+
+      "FA,FA": ["할아버지", "할아버지", ""], "FA,MO": ["할머니", "할머니", ""],
+      "MO,FA": ["외할아버지", "외할아버지", ""], "MO,MO": ["외할머니", "외할머니", ""],
+      "FA,OB": ["큰아버지", "큰아버지", "한자로는 백부(伯父)라고 해요."],
+      "FA,YB": ["작은아버지", "작은아버지", "한자로는 숙부(叔父)라고 해요."],
+      "FA,OS": ["고모", "고모", ""], "FA,YS": ["고모", "고모", ""],
+      "MO,OB": ["외삼촌", "외삼촌", ""], "MO,YB": ["외삼촌", "외삼촌", ""],
+      "MO,OS": ["이모", "이모", ""], "MO,YS": ["이모", "이모", ""],
+      "FA,WIF": ["어머니", "어머니", "", 1], "MO,HUS": ["아버지", "아버지", "", 1],
+
+      "WIF,FA": ["장인어른", "장인어른", "아내의 아버지예요."],
+      "WIF,MO": ["장모님", "장모님", "아내의 어머니예요."],
+      "WIF,OB": ["처남", "처남", "아내의 오빠예요."], "WIF,YB": ["처남", "처남", "아내의 남동생이에요."],
+      "WIF,OS": ["처형", "처형", "아내의 언니예요."], "WIF,YS": ["처제", "처제", "아내의 여동생이에요."],
+      "WIF,SON": ["아들", "아들", ""], "WIF,DAU": ["딸", "딸", ""], "WIF,HUS": ["나", "나", "", 0],
+      "HUS,FA": ["시아버지", "아버님", "남편의 아버지예요."],
+      "HUS,MO": ["시어머니", "어머님", "남편의 어머니예요."],
+      "HUS,OB": ["아주버님", "아주버님", "남편의 형이에요."],
+      "HUS,YB": ["서방님", "서방님", "남편의 남동생이에요. 시동생이라고도 해요."],
+      "HUS,OS": ["형님", "형님", "남편의 누나예요. 시누이라고도 해요."],
+      "HUS,YS": ["아가씨", "아가씨", "남편의 여동생이에요. 시누이라고도 해요."],
+      "HUS,SON": ["아들", "아들", ""], "HUS,DAU": ["딸", "딸", ""], "HUS,WIF": ["나", "나", "", 0],
+
+      "OB,WIF": M ? ["형수", "형수님", "형의 아내예요."] : ["올케", "새언니", "오빠의 아내예요."],
+      "YB,WIF": M ? ["제수씨", "제수씨", "남동생의 아내예요."] : ["올케", "올케", "남동생의 아내예요."],
+      "OS,HUS": M ? ["매형", "매형", "누나의 남편이에요."] : ["형부", "형부", "언니의 남편이에요."],
+      "YS,HUS": M ? ["매제", "매제", "여동생의 남편이에요."] : ["제부", "제부", "여동생의 남편이에요."],
+
+      "OB,SON": ["조카", "조카 이름", ""], "YB,SON": ["조카", "조카 이름", ""],
+      "OB,DAU": ["조카딸", "조카 이름", ""], "YB,DAU": ["조카딸", "조카 이름", ""],
+      "OS,SON": ["생질", "외조카 이름", "자매의 아들이에요. 외조카라고도 해요."],
+      "YS,SON": ["생질", "외조카 이름", "자매의 아들이에요. 외조카라고도 해요."],
+      "OS,DAU": ["생질녀", "외조카 이름", "자매의 딸이에요."],
+      "YS,DAU": ["생질녀", "외조카 이름", "자매의 딸이에요."],
+
+      "SON,WIF": ["며느리", "며느리 이름", ""], "DAU,HUS": ["사위", "사위 이름", ""],
+      "SON,SON": ["손자", "손자 이름", ""], "SON,DAU": ["손녀", "손녀 이름", ""],
+      "DAU,SON": ["외손자", "외손자 이름", ""], "DAU,DAU": ["외손녀", "외손녀 이름", ""],
+      "SON,FA": M ? ["나", "나", "", 0] : ["남편", "여보", "", 0],
+      "SON,MO": M ? ["아내", "여보", "", 0] : ["나", "나", "", 0],
+      "DAU,FA": M ? ["나", "나", "", 0] : ["남편", "여보", "", 0],
+      "DAU,MO": M ? ["아내", "여보", "", 0] : ["나", "나", "", 0],
+
+      "FA,FA,FA": ["증조할아버지", "증조할아버지", ""], "FA,FA,MO": ["증조할머니", "증조할머니", ""],
+      "MO,FA,FA": ["외증조할아버지", "외증조할아버지", ""], "MO,FA,MO": ["외증조할머니", "외증조할머니", ""],
+      "FA,FA,OB": ["종조할아버지", "종조할아버지", "할아버지의 형이에요."],
+      "FA,FA,YB": ["종조할아버지", "종조할아버지", "할아버지의 남동생이에요."],
+      "FA,FA,OS": ["대고모", "대고모할머니", "할아버지의 누나예요. 아버지의 고모이기도 해요."],
+      "FA,FA,YS": ["대고모", "대고모할머니", "할아버지의 여동생이에요. 아버지의 고모이기도 해요."],
+      "MO,FA,OB": ["외종조할아버지", "외종조할아버지", "외할아버지의 형이에요."],
+      "MO,FA,YB": ["외종조할아버지", "외종조할아버지", "외할아버지의 남동생이에요."],
+
+      "FA,OB,WIF": ["큰어머니", "큰어머니", "큰아버지의 아내예요."],
+      "FA,YB,WIF": ["작은어머니", "작은어머니", "작은아버지의 아내예요."],
+      "FA,OS,HUS": ["고모부", "고모부", ""], "FA,YS,HUS": ["고모부", "고모부", ""],
+      "MO,OB,WIF": ["외숙모", "외숙모", ""], "MO,YB,WIF": ["외숙모", "외숙모", ""],
+      "MO,OS,HUS": ["이모부", "이모부", ""], "MO,YS,HUS": ["이모부", "이모부", ""],
+
+      "WIF,OB,WIF": ["처남댁", "처남댁", ""], "WIF,YB,WIF": ["처남댁", "처남댁", ""],
+      "WIF,OS,HUS": ["손윗동서", "동서", "처형의 남편이에요."],
+      "WIF,YS,HUS": ["손아래동서", "동서", "처제의 남편이에요."],
+      "HUS,OB,WIF": ["형님", "형님", "아주버님의 아내예요. 맏동서라고도 해요."],
+      "HUS,YB,WIF": ["동서", "동서", "서방님의 아내예요."],
+      "HUS,OS,HUS": ["시매부", "시매부", "시누이의 남편이에요."],
+      "HUS,YS,HUS": ["시매부", "시매부", "시누이의 남편이에요."],
+      "WIF,FA,FA": ["처조할아버지", "처조할아버지", "아내의 할아버지예요."],
+      "WIF,FA,MO": ["처조할머니", "처조할머니", "아내의 할머니예요."],
+      "HUS,FA,FA": ["시조할아버지", "시조할아버지", "남편의 할아버지예요."],
+      "HUS,FA,MO": ["시조할머니", "시조할머니", "남편의 할머니예요."],
+
+      "SON,SON,SON": ["증손자", "증손자 이름", ""], "SON,SON,DAU": ["증손녀", "증손녀 이름", ""],
+      "DAU,SON,SON": ["외증손자", "외증손자 이름", ""], "DAU,DAU,DAU": ["외증손녀", "외증손녀 이름", ""],
+      "SON,WIF,FA": ["사돈어른", "사돈어른", "며느리의 아버지예요."],
+      "SON,WIF,MO": ["안사돈", "사돈어른", "며느리의 어머니예요."],
+      "DAU,HUS,FA": ["사돈어른", "사돈어른", "사위의 아버지예요."],
+      "DAU,HUS,MO": ["안사돈", "사돈어른", "사위의 어머니예요."],
+      "OB,SON,WIF": ["조카며느리", "조카며느리", ""], "YB,SON,WIF": ["조카며느리", "조카며느리", ""],
+      "OB,DAU,HUS": ["조카사위", "조카사위", ""], "YB,DAU,HUS": ["조카사위", "조카사위", ""],
+
+      "FA,FA,FA,FA": ["고조할아버지", "고조할아버지", ""], "FA,FA,FA,MO": ["고조할머니", "고조할머니", ""],
+      "FA,FA,OB,WIF": ["종조할머니", "종조할머니", ""], "FA,FA,YB,WIF": ["종조할머니", "종조할머니", ""],
+      "SON,SON,SON,SON": ["현손자", "현손자 이름", ""], "SON,SON,SON,DAU": ["현손녀", "현손녀 이름", ""]
+    };
+    if (T[k]) return T[k];
+
+    /* 사촌들 */
+    var cousin = null;
+    if (/^FA,(OB|YB),(SON|DAU)$/.test(k)) cousin = ["사촌 " + (p[2] === "SON" ? "형제" : "자매"), "형·동생·누나·여동생 (나이 따라)", "아버지 형제의 자녀예요. 종사촌이라고도 해요."];
+    else if (/^FA,(OS|YS),(SON|DAU)$/.test(k)) cousin = ["고종사촌", "형·동생·누나·여동생 (나이 따라)", "고모의 자녀예요."];
+    else if (/^MO,(OB|YB),(SON|DAU)$/.test(k)) cousin = ["외사촌", "형·동생·누나·여동생 (나이 따라)", "외삼촌의 자녀예요."];
+    else if (/^MO,(OS|YS),(SON|DAU)$/.test(k)) cousin = ["이종사촌", "형·동생·누나·여동생 (나이 따라)", "이모의 자녀예요."];
+    if (cousin) return cousin;
+
+    /* 당숙·당고모 (아버지의 사촌형제·자매) */
+    if (/^FA,FA,(OB|YB),SON$/.test(k)) return ["당숙", "당숙", "아버지의 사촌형제예요. 종숙이라고도 해요."];
+    if (/^FA,FA,(OB|YB),DAU$/.test(k)) return ["당고모", "당고모", "아버지의 사촌자매예요."];
+    if (/^FA,FA,(OB|YB),SON,WIF$/.test(k)) return ["당숙모", "당숙모", "당숙의 아내예요."];
+    if (/^FA,FA,(OB|YB),DAU,HUS$/.test(k)) return ["당고모부", "당고모부", "당고모의 남편이에요."];
+    if (/^MO,FA,(OB|YB),SON$/.test(k)) return ["외당숙", "외당숙", "어머니의 사촌형제예요."];
+    if (/^MO,FA,(OB|YB),DAU$/.test(k)) return ["외당고모", "외당고모", "어머니의 사촌자매예요."];
+
+    /* 사촌의 자녀 */
+    if (/^FA,(OB|YB),SON,(SON|DAU)$/.test(k)) return ["오촌 조카", "조카 이름", "사촌 형제의 자녀예요. 당질이라고도 해요."];
+
+    /* 형제의 부모 = 내 부모 */
+    if (/^(OB|YB|OS|YS),FA$/.test(k)) return ["아버지", "아버지", "", 1];
+    if (/^(OB|YB|OS|YS),MO$/.test(k)) return ["어머니", "어머니", "", 1];
+
+    /* 부모의 자녀 = 나 또는 형제자매 */
+    if (/^(FA|MO),SON$/.test(k)) return M
+      ? ["나 또는 형·동생", "—", "부모님의 아들이면 나 자신이거나 형제예요.", -1]
+      : ["오빠 또는 남동생", "오빠·동생 이름", "부모님의 아들이니 내 형제예요.", 2];
+    if (/^(FA|MO),DAU$/.test(k)) return M
+      ? ["누나 또는 여동생", "누나·동생 이름", "부모님의 딸이니 내 자매예요.", 2]
+      : ["나 또는 언니·여동생", "—", "부모님의 딸이면 나 자신이거나 자매예요.", -1];
+
+    return null;
+  }
+
+  function chonText(p, found){
+    if (!p.length) return "본인";
+    if (found && typeof found[3] === "number"){
+      if (found[3] === 0) return "무촌 (배우자·본인)";
+      if (found[3] < 0) return "촌수는 경우에 따라 달라요";
+      return found[3] + "촌";
+    }
+    var sum = 0, hasSpouse = false;
+    p.forEach(function(c){ sum += COST[c]; if (c === "HUS" || c === "WIF") hasSpouse = true; });
+    if (sum === 0) return "무촌 (배우자)";
+    return sum + "촌" + (hasSpouse ? " 인척" : "");
+  }
+
+  function renderFamily(){
+    $("gender-m").setAttribute("aria-pressed", myGender === "M" ? "true" : "false");
+    $("gender-f").setAttribute("aria-pressed", myGender === "F" ? "true" : "false");
+
+    var parts = chainText();
+    var found = lookup(path, myGender);
+    var desc = parts.length ? "나의 " + parts.join("의 ") : "아래에서 관계를 눌러 보세요";
+    $("chain-desc").textContent = desc;
+
+    if (!path.length){
+      $("big-title").textContent = "나";
+      $("pill-chon").textContent = "본인";
+      $("pill-call").textContent = "부르는 말: 나";
+      $("title-note").textContent = "예: 아버지 → 형을 누르면 큰아버지예요.";
+    } else if (found){
+      $("big-title").textContent = found[0];
+      $("pill-chon").textContent = chonText(path, found);
+      $("pill-call").textContent = "부르는 말: " + found[1];
+      $("title-note").textContent = found[2] || "";
+    } else {
+      $("big-title").textContent = parts.join("의 ");
+      $("pill-chon").textContent = chonText(path, null);
+      $("pill-call").textContent = "부르는 말: 풀어서 말해요";
+      $("title-note").textContent = "딱 맞는 한 단어 호칭은 없어요. “" + desc.replace("나의 ", "") + "”처럼 풀어서 말하면 돼요.";
+    }
+
+    /* 이어 붙인 관계 칩 */
+    var chain = $("chain");
+    chain.innerHTML = "";
+    var me = document.createElement("span"); me.className = "me"; me.textContent = "나";
+    chain.appendChild(me);
+    if (!parts.length){
+      var em = document.createElement("span"); em.className = "empty";
+      em.textContent = "아직 아무도 안 붙였어요";
+      chain.appendChild(em);
+    }
+    parts.forEach(function(label){
+      var arrow = document.createElement("span"); arrow.className = "arrow"; arrow.textContent = "→";
+      var step = document.createElement("span"); step.className = "step"; step.textContent = label;
+      chain.appendChild(arrow); chain.appendChild(step);
+    });
+    $("btn-undo").disabled = !path.length;
+    $("btn-reset").disabled = !path.length;
+
+    /* 다음 사람 버튼 (지금 사람 기준으로 이름이 바뀜) */
+    var g = currentGender();
+    var who = parts.length ? parts[parts.length - 1] : "나";
+    $("grid-hint").textContent = "“" + who + "”의 어떤 관계인가요?";
+    var codes = ["FA", "MO", "OB", "OS", "YB", "YS", "SON", "DAU", g === "M" ? "WIF" : "HUS"];
+    var grid = $("rel-grid");
+    grid.innerHTML = "";
+    codes.forEach(function(code){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = stepLabel(code, g);
+      if (code === "WIF" || code === "HUS") b.className = "spouse";
+      b.setAttribute("aria-label", who + "의 " + stepLabel(code, g) + " 추가");
+      b.addEventListener("click", function(){
+        if (path.length >= 8) return;
+        path.push(code);
+        renderFamily();
+      });
+      grid.appendChild(b);
+    });
+  }
+
+  $("gender-m").addEventListener("click", function(){ myGender = "M"; renderFamily(); });
+  $("gender-f").addEventListener("click", function(){ myGender = "F"; renderFamily(); });
+  $("btn-undo").addEventListener("click", function(){ path.pop(); renderFamily(); });
+  $("btn-reset").addEventListener("click", function(){ path = []; renderFamily(); });
+
+  var EXAMPLES = {
+    dangsuk:  { gender: "M", path: ["FA", "FA", "OB", "SON"] },
+    gojong:   { gender: "M", path: ["FA", "OS", "SON"] },
+    cheohyeong: { gender: "M", path: ["WIF", "OS"] },
+    sinui:    { gender: "F", path: ["HUS", "YS"] },
+    oesamchon: { gender: "M", path: ["MO", "OB"] },
+    hyeongsu: { gender: "M", path: ["OB", "WIF"] }
+  };
+  document.querySelectorAll("#examples button").forEach(function(b){
+    b.addEventListener("click", function(){
+      var ex = EXAMPLES[b.dataset.ex];
+      if (!ex) return;
+      myGender = ex.gender;
+      path = ex.path.slice();
+      renderFamily();
+      document.getElementById("panel-family").scrollIntoView({behavior:"smooth", block:"start"});
+    });
+  });
+
+  renderFamily();
+})();
+</script>
+</body>
+</html>
