@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>호칭 계산기</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        color-scheme: light dark;
+        --bg:#f4f6f8; --surface:#ffffff; --surface2:#eef2f5; --ink:#17212e; --muted:#5b6a78;
+        --line:#d8e0e7; --accent:#c93a17; --accent-soft:#fdeee8; --navy:#173a5e; --navy-soft:#e8eff7;
+        --gold:#a87b12; --gold-soft:#f7efda; --result-bg:#173a5e; --result-ink:#ffffff; --result-sub:#bcd2e8;
+        --shadow:0 10px 30px rgba(23,58,94,.10);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#10161d; --surface:#18212b; --surface2:#1f2a36; --ink:#eef3f7; --muted:#a3b2c0;
+          --line:#2c3a48; --accent:#ff7a52; --accent-soft:#38211a; --navy:#9cc2e8; --navy-soft:#1d2f44;
+          --gold:#e3bc5e; --gold-soft:#332b16; --result-bg:#0e2c49; --result-ink:#ffffff; --result-sub:#bcd2e8;
+          --shadow:0 10px 30px rgba(0,0,0,.35);
+        }
+      }
+      *{box-sizing:border-box}
+      html{scroll-behavior:smooth}
+      body{
+        margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Noto Sans KR",-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+        line-height:1.55; -webkit-font-smoothing:antialiased;
+        padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+      }
+      button{font:inherit; cursor:pointer; min-height:44px}
+      button:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+      .wrap{max-width:1060px;margin:0 auto;padding:28px 18px 56px}
+
+      /* intro */
+      .intro{max-width:720px}
+      .intro h1{
+        font-family:"Noto Serif KR",serif; font-weight:900; letter-spacing:-.02em;
+        font-size:clamp(28px,5.4vw,44px); line-height:1.25; margin:0 0 10px;
+      }
+      .intro h1 em{font-style:normal;color:var(--accent)}
+      .intro p{margin:0;color:var(--muted);font-size:16px}
+      .intro p b{color:var(--ink)}
+
+      /* layout */
+      .layout{display:grid;grid-template-columns:1fr;gap:18px;margin-top:24px;align-items:start}
+      @media (min-width:880px){
+        .layout{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+        .result-col{position:sticky;top:18px;order:2}
+        .builder-col{order:1}
+      }
+
+      /* result */
+      .result-col{position:sticky;top:10px;z-index:5}
+      .result{
+        background:var(--result-bg);color:var(--result-ink);border-radius:20px;
+        padding:20px 22px 18px;box-shadow:var(--shadow);
+      }
+      .path-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;color:var(--result-sub);min-height:30px}
+      .chip{
+        display:inline-flex;align-items:center;gap:5px;background:rgba(255,255,255,.13);
+        color:#fff;border:1px solid rgba(255,255,255,.22);border-radius:999px;
+        padding:3px 6px 3px 11px;font-weight:700;font-size:13.5px;min-height:30px;
+      }
+      .chip button{
+        min-height:24px;width:24px;border:0;border-radius:50%;background:rgba(255,255,255,.18);
+        color:#fff;font-size:14px;line-height:1;padding:0;display:grid;place-items:center;
+      }
+      .chip.me{background:#fff;color:var(--result-bg);border-color:#fff;padding:3px 11px}
+      .arrow{opacity:.65;font-size:13px}
+      .path-empty{color:var(--result-sub)}
+      .term-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 14px;margin-top:8px}
+      .term{
+        font-family:"Noto Serif KR",serif;font-weight:900;letter-spacing:-.01em;
+        font-size:clamp(38px,8vw,56px);line-height:1.15;margin:0;
+      }
+      .term.long{font-size:clamp(26px,6vw,38px)}
+      .badges{display:flex;gap:6px;flex-wrap:wrap}
+      .badge{
+        font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;
+        background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#fff;
+      }
+      .badge.call{background:#f2b33d;border-color:#f2b33d;color:#3a2a05}
+      .desc{margin:8px 0 0;color:var(--result-sub);font-size:15px;max-width:52ch}
+      .desc b{color:#fff}
+      .result-actions{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+      .result-actions button{
+        border-radius:12px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;
+        padding:8px 16px;font-weight:700;font-size:14px;
+      }
+      .result-actions button.primary{background:#fff;color:var(--result-bg);border-color:#fff}
+      .result-actions button:disabled{opacity:.4;cursor:default}
+
+      /* builder */
+      .panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
+      .panel + .panel{margin-top:18px}
+      .step-label{display:flex;align-items:center;gap:9px;font-weight:900;font-size:16px;margin:0 0 12px}
+      .step-num{
+        width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;flex:none;
+        display:grid;place-items:center;font-size:13px;font-weight:900;
+      }
+      .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+      .seg button{
+        border:1.5px solid var(--line);background:var(--surface2);color:var(--muted);
+        border-radius:14px;padding:10px;font-weight:700;font-size:15.5px;
+      }
+      .seg button[aria-pressed="true"]{background:var(--navy-soft);border-color:var(--navy);color:var(--ink)}
+      .hint{color:var(--muted);font-size:13.5px;margin:10px 0 0}
+      .group{margin-top:18px}
+      .group:first-of-type{margin-top:0}
+      .group h3{margin:0 0 8px;font-size:13px;font-weight:900;color:var(--muted);letter-spacing:.04em}
+      .btns{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+      .rel-btn{
+        border:1.5px solid var(--line);background:var(--surface);color:var(--ink);
+        border-radius:14px;padding:10px 12px;text-align:left;font-weight:700;font-size:16px;
+        display:flex;align-items:center;justify-content:space-between;gap:8px;
+        transition:border-color .15s,background .15s,transform .1s;
+      }
+      .rel-btn>span:first-child{white-space:nowrap}
+      .rel-btn small{color:var(--muted);font-weight:500;font-size:12px;text-align:right;word-break:keep-all;line-height:1.35}
+      .rel-btn:hover{border-color:var(--accent);background:var(--accent-soft)}
+      .rel-btn:active{transform:scale(.98)}
+      .rel-btn:disabled{opacity:.4;cursor:default;transform:none}
+      .limit-note{display:none;margin-top:14px;background:var(--gold-soft);color:var(--ink);
+        border-radius:12px;padding:10px 14px;font-size:14px}
+      .limit-note.show{display:block}
+
+      /* presets */
+      .preset-grid{display:grid;grid-template-columns:1fr;gap:8px}
+      @media (min-width:560px){.preset-grid{grid-template-columns:1fr 1fr}}
+      .preset{
+        border:1.5px solid var(--line);background:var(--surface2);border-radius:14px;
+        padding:12px 14px;text-align:left;color:var(--ink);
+      }
+      .preset:hover{border-color:var(--accent)}
+      .preset .q{display:block;font-size:14px;color:var(--muted)}
+      .preset .a{display:block;font-family:"Noto Serif KR",serif;font-weight:700;font-size:19px;margin-top:1px}
+
+      /* reference */
+      .ref{margin-top:34px}
+      .ref h2{font-family:"Noto Serif KR",serif;font-size:24px;font-weight:900;margin:0 0 6px}
+      .ref > p{color:var(--muted);margin:0 0 16px;font-size:15px}
+      .ref-grid{display:grid;grid-template-columns:1fr;gap:12px}
+      @media (min-width:700px){.ref-grid{grid-template-columns:1fr 1fr 1fr}}
+      .ref-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+      .ref-card h3{margin:0 0 10px;font-size:15px;font-weight:900;color:var(--navy)}
+      .ref-card ul{list-style:none;margin:0;padding:0;display:grid;gap:7px;font-size:14.5px}
+      .ref-card li{display:flex;justify-content:space-between;gap:12px}
+      .ref-card li span{color:var(--muted)}
+      .ref-card li b{white-space:nowrap}
+      .note{
+        margin-top:22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;
+        padding:16px 18px;color:var(--muted);font-size:14px;
+      }
+      .note b{color:var(--ink)}
+      .toast{
+        position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+        transform:translate(-50%,16px);background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;
+        padding:11px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:20;
+        box-shadow:var(--shadow);max-width:90vw;text-align:center;
+      }
+      .toast.show{opacity:1;transform:translate(-50%,0)}
+      @media (prefers-reduced-motion:reduce){
+        *{transition:none!important} html{scroll-behavior:auto}
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="intro">
+        <h1>아버지의 사촌은<br /><em>뭐라고 부를까요?</em></h1>
+        <p>나부터 한 사람씩 관계를 이어 붙여 보세요. <b>아버지 → 형</b>처럼 누르면 그 사람을 부르는 호칭과 촌수를 바로 알려줘요.</p>
+      </section>
+
+      <div class="layout">
+        <div class="result-col">
+          <section class="result" aria-live="polite">
+            <div class="path-line" id="pathLine"></div>
+            <div class="term-row">
+              <h2 class="term" id="term">나</h2>
+              <div class="badges" id="badges"></div>
+            </div>
+            <p class="desc" id="desc">아래에서 관계를 하나씩 눌러 이어 붙여 보세요. 예를 들어 아버지를 누르고, 이어서 형을 누르면 ‘큰아버지’가 나와요.</p>
+            <div class="result-actions">
+              <button type="button" id="undoBtn" disabled>← 한 단계 지우기</button>
+              <button type="button" id="resetBtn" disabled>처음부터</button>
+              <button type="button" id="copyBtn" class="primary" disabled>결과 복사하기</button>
+            </div>
+          </section>
+        </div>
+
+        <div class="builder-col">
+          <section class="panel" aria-label="호칭 계산기">
+            <p class="step-label"><span class="step-num">1</span> 나는 누구인가요?</p>
+            <div class="seg" role="group" aria-label="내 성별">
+              <button type="button" id="maleBtn" aria-pressed="true">남성</button>
+              <button type="button" id="femaleBtn" aria-pressed="false">여성</button>
+            </div>
+            <p class="hint">형·오빠, 누나·언니처럼 내 성별에 따라 호칭이 달라져요.</p>
+
+            <p class="step-label" style="margin-top:26px"><span class="step-num">2</span> 관계를 이어 붙이세요</p>
+            <p class="hint" style="margin:0 0 14px">지금 고른 사람의 기준으로 다음 사람을 고르는 거예요. ‘아버지’를 누른 뒤 ‘형’을 누르면 아버지의 형이에요.</p>
+            <div id="groups"></div>
+            <p class="limit-note" id="limitNote">여기까지가 계산할 수 있는 범위예요. 한 단계를 지우거나 처음부터 다시 해보세요.</p>
+          </section>
+
+          <section class="panel" aria-label="자주 헷갈리는 호칭">
+            <p class="step-label">자주 헷갈리는 호칭</p>
+            <p class="hint" style="margin:0 0 12px">눌러보면 어떻게 이어지는지 바로 볼 수 있어요.</p>
+            <div class="preset-grid" id="presets"></div>
+          </section>
+        </div>
+      </div>
+
+      <section class="ref">
+        <h2>한눈에 보는 호칭표</h2>
+        <p>명절이나 가족 모임 전에 빠르게 확인하기 좋은 것만 모았어요.</p>
+        <div class="ref-grid">
+          <article class="ref-card">
+            <h3>아버지 쪽 (친가)</h3>
+            <ul>
+              <li><span>아버지의 아버지</span><b>할아버지</b></li>
+              <li><span>아버지의 형</span><b>큰아버지</b></li>
+              <li><span>아버지의 남동생</span><b>작은아버지</b></li>
+              <li><span>아버지의 누이</span><b>고모</b></li>
+              <li><span>큰·작은아버지의 자녀</span><b>사촌</b></li>
+              <li><span>고모의 자녀</span><b>고종사촌</b></li>
+              <li><span>아버지의 사촌 형제</span><b>당숙</b></li>
+            </ul>
+          </article>
+          <article class="ref-card">
+            <h3>어머니 쪽 (외가)</h3>
+            <ul>
+              <li><span>어머니의 아버지</span><b>외할아버지</b></li>
+              <li><span>어머니의 형제</span><b>외삼촌</b></li>
+              <li><span>어머니의 자매</span><b>이모</b></li>
+              <li><span>외삼촌의 자녀</span><b>외사촌</b></li>
+              <li><span>이모의 자녀</span><b>이종사촌</b></li>
+              <li><span>외삼촌의 아내</span><b>외숙모</b></li>
+              <li><span>이모의 남편</span><b>이모부</b></li>
+            </ul>
+          </article>
+          <article class="ref-card">
+            <h3>배우자 쪽</h3>
+            <ul>
+              <li><span>아내의 아버지</span><b>장인어른</b></li>
+              <li><span>아내의 형제</span><b>처남</b></li>
+              <li><span>아내의 언니</span><b>처형</b></li>
+              <li><span>아내의 여동생</span><b>처제</b></li>
+              <li><span>남편의 아버지</span><b>시아버지</b></li>
+              <li><span>남편의 형</span><b>시아주버니</b></li>
+              <li><span>남편의 누이</span><b>시누이</b></li>
+            </ul>
+          </article>
+        </div>
+        <p class="note"><b>알아두세요.</b> 호칭은 지역과 집안, 그 사람의 나이와 결혼 여부에 따라 조금씩 다를 수 있어요. 예를 들어 아버지의 남동생은 ‘작은아버지’가 바른 호칭이지만, 집안에서는 ‘삼촌’이라고 부르는 경우가 많아요. 이 계산기는 국립국어원의 표준 호칭을 기준으로 했어요.</p>
+      </section>
+    </main>
+    <div class="toast" id="toast" role="status"></div>
+
+    <script>
+      // 관계 토큰: F 아버지, M 어머니, OB 형/오빠, OS 누나/언니,
+      // YB 남동생, YS 여동생, H 남편, W 아내, S 아들, D 딸
+      var TOKENS = {
+        F:{label:"아버지"}, M:{label:"어머니"},
+        OB:{labelM:"형",labelF:"오빠"}, OS:{labelM:"누나",labelF:"언니"},
+        YB:{label:"남동생"}, YS:{label:"여동생"},
+        H:{label:"남편"}, W:{label:"아내"}, S:{label:"아들"}, D:{label:"딸"}
+      };
+      var GROUPS = [
+        {title:"부모", items:[["F",""],["M",""]]},
+        {title:"형제자매", items:[["OB","나이 많은 남자 형제"],["OS","나이 많은 여자 형제"],["YB","나이 적은 남자 형제"],["YS","나이 적은 여자 형제"]]},
+        {title:"배우자", items:[["H",""],["W",""]]},
+        {title:"자녀", items:[["S",""],["D",""]]}
+      ];
+      var MAX_STEPS = 5;
+
+      // 호칭 사전. 값: "호칭" 또는 {m:남성 기준, f:여성 기준, d:설명, c:부를 때}
+      var DICT = {
+        "F":"아버지","M":"어머니","H":"남편","W":"아내","S":"아들","D":"딸",
+        "OB":{m:"형",f:"오빠"},"OS":{m:"누나",f:"언니"},"YB":"남동생","YS":"여동생",
+
+        // 2단계 — 부모 쪽
+        "F-F":"할아버지","F-M":"할머니","M-F":"외할아버지","M-M":"외할머니",
+        "F-OB":{t:"큰아버지",d:"한자로는 백부(伯父)라고 해요."},
+        "F-YB":{t:"작은아버지",d:"집안에서는 ‘삼촌’이라고 부르는 경우도 많아요.",c:"작은아버지 · 삼촌"},
+        "F-OS":"고모","F-YS":"고모",
+        "M-OB":"외삼촌","M-YB":"외삼촌","M-OS":"이모","M-YS":"이모",
+        "F-W":{t:"어머니",d:"아버지의 아내예요. 친어머니가 아니라면 ‘새어머니’라고 해요."},
+        "M-H":{t:"아버지",d:"어머니의 남편이에요. 친아버지가 아니라면 ‘새아버지’라고 해요."},
+
+        // 2단계 — 형제자매의 배우자와 자녀
+        "OB-W":{m:"형수",f:"올케",cM:"형수님",cF:"새언니"},
+        "OS-H":{m:"매형",f:"형부",d:"누나(언니)의 남편이에요."},
+        "YB-W":{m:"제수",f:"올케",d:"남동생의 아내예요.",cM:"제수씨",cF:"새언니"},
+        "YS-H":{m:"매제",f:"제부",d:"여동생의 남편이에요."},
+        "OB-S":"조카","OB-D":"조카","YB-S":"조카","YB-D":"조카",
+        "OS-S":{t:"조카",d:"누나(언니)의 아들이에요. 전통적으로는 ‘생질’이라고 해요."},
+        "OS-D":{t:"조카",d:"누나(언니)의 딸이에요. 전통적으로는 ‘생질녀’라고 해요."},
+        "YS-S":{t:"조카",d:"여동생의 아들이에요. 전통적으로는 ‘생질’이라고 해요."},
+        "YS-D":{t:"조카",d:"여동생의 딸이에요. 전통적으로는 ‘생질녀’라고 해요."},
+
+        // 2단계 — 배우자 쪽
+        "H-F":"시아버지","H-M":"시어머니",
+        "H-OB":{t:"시아주버니",d:"남편의 형이에요.",c:"아주버님"},
+        "H-YB":{t:"시동생",d:"남편의 남동생이에요.",c:"도련님 (미혼) · 서방님 (기혼)"},
+        "H-OS":{t:"시누이",d:"남편의 누나예요.",c:"형님 · 아가씨"},
+        "H-YS":{t:"시누이",d:"남편의 여동생이에요.",c:"아가씨"},
+        "H-S":"아들","H-D":"딸",
+        "W-F":{t:"장인어른",d:"아내의 아버지예요."},
+        "W-M":{t:"장모님",d:"아내의 어머니예요."},
+        "W-OB":{t:"처남",d:"아내의 오빠예요.",c:"형님"},
+        "W-YB":{t:"처남",d:"아내의 남동생이에요."},
+        "W-OS":{t:"처형",d:"아내의 언니예요."},
+        "W-YS":{t:"처제",d:"아내의 여동생이에요."},
+        "W-S":"아들","W-D":"딸",
+        "H-W":"나","W-H":"나",
+
+        // 2단계 — 자녀 쪽
+        "S-S":"손자","S-D":"손녀","D-S":"외손자","D-D":"외손녀",
+        "S-W":"며느리","D-H":"사위",
+        "S-F":{m:"나",f:"남편"},"D-F":{m:"나",f:"남편"},
+        "S-M":{m:"아내",f:"나"},"D-M":{m:"아내",f:"나"},
+
+        // 3단계 — 조부모 위, 큰·작은할아버지
+        "F-F-F":"증조할아버지","F-F-M":"증조할머니",
+        "F-M-F":{t:"진외증조할아버지",d:"아버지의 어머니, 즉 할머니의 아버지예요."},
+        "F-M-M":{t:"진외증조할머니",d:"할머니의 어머니예요."},
+        "M-F-F":"외증조할아버지","M-F-M":"외증조할머니",
+        "F-F-OB":{t:"큰할아버지",d:"할아버지의 형이에요."},
+        "F-F-YB":{t:"작은할아버지",d:"할아버지의 남동생이에요."},
+        "F-F-OS":{t:"대고모",d:"할아버지의 누나예요."},
+        "F-F-YS":{t:"대고모",d:"할아버지의 여동생이에요."},
+
+        // 3단계 — 사촌
+        "F-OB-S":{t:"사촌",d:"큰아버지의 아들이에요. 나보다 나이 많으면 사촌형(사촌오빠), 적으면 사촌동생이라고 불러요."},
+        "F-OB-D":{t:"사촌",d:"큰아버지의 딸이에요. 나이에 따라 사촌누나(사촌언니) 또는 사촌동생이라고 불러요."},
+        "F-YB-S":{t:"사촌",d:"작은아버지의 아들이에요. 나이에 따라 사촌형(사촌오빠) 또는 사촌동생이라고 불러요."},
+        "F-YB-D":{t:"사촌",d:"작은아버지의 딸이에요. 나이에 따라 사촌누나(사촌언니) 또는 사촌동생이라고 불러요."},
+        "F-OS-S":{t:"고종사촌",d:"고모의 아들이에요."},
+        "F-OS-D":{t:"고종사촌",d:"고모의 딸이에요."},
+        "F-YS-S":{t:"고종사촌",d:"고모의 아들이에요."},
+        "F-YS-D":{t:"고종사촌",d:"고모의 딸이에요."},
+        "M-OB-S":{t:"외사촌",d:"외삼촌의 아들이에요."},
+        "M-OB-D":{t:"외사촌",d:"외삼촌의 딸이에요."},
+        "M-YB-S":{t:"외사촌",d:"외삼촌의 아들이에요."},
+        "M-YB-D":{t:"외사촌",d:"외삼촌의 딸이에요."},
+        "M-OS-S":{t:"이종사촌",d:"이모의 아들이에요."},
+        "M-OS-D":{t:"이종사촌",d:"이모의 딸이에요."},
+        "M-YS-S":{t:"이종사촌",d:"이모의 아들이에요."},
+        "M-YS-D":{t:"이종사촌",d:"이모의 딸이에요."},
+
+        // 3단계 — 숙모·고모부·외숙모·이모부
+        "F-OB-W":{t:"큰어머니",d:"큰아버지의 아내예요."},
+        "F-YB-W":{t:"작은어머니",d:"작은아버지의 아내예요."},
+        "F-OS-H":"고모부","F-YS-H":"고모부",
+        "M-OB-W":"외숙모","M-YB-W":"외숙모",
+        "M-OS-H":"이모부","M-YS-H":"이모부",
+
+        // 3단계 — 배우자 쪽
+        "H-F-F":"시할아버지","H-F-M":"시할머니",
+        "W-F-F":{t:"처할아버지",d:"아내의 할아버지예요.",c:"할아버지"},
+        "W-F-M":{t:"처할머니",d:"아내의 할머니예요.",c:"할머니"},
+        "H-OB-W":{t:"동서",d:"남편의 형의 아내예요.",c:"형님"},
+        "H-YB-W":{t:"동서",d:"남편의 남동생의 아내예요."},
+        "H-OS-H":{t:"시매부",d:"남편의 누나의 남편이에요."},
+        "H-YS-H":{t:"시매부",d:"남편의 여동생의 남편이에요."},
+        "W-OB-W":"처남댁","W-YB-W":"처남댁",
+        "W-OS-H":{t:"동서",d:"아내의 언니의 남편이에요.",c:"형님"},
+        "W-YS-H":{t:"동서",d:"아내의 여동생의 남편이에요."},
+        "H-OB-S":"시조카","H-OB-D":"시조카","H-YB-S":"시조카","H-YB-D":"시조카",
+        "H-OS-S":"시조카","H-OS-D":"시조카","H-YS-S":"시조카","H-YS-D":"시조카",
+        "W-OB-S":"처조카","W-OB-D":"처조카","W-YB-S":"처조카","W-YB-D":"처조카",
+        "W-OS-S":"처조카","W-OS-D":"처조카","W-YS-S":"처조카","W-YS-D":"처조카",
+
+        // 3단계 — 자녀 쪽
+        "S-S-S":"증손자","S-S-D":"증손녀",
+        "S-S-W":"손자며느리","S-D-H":"손녀사위",
+        "D-S-W":"외손자며느리","D-D-H":"외손녀사위",
+        "S-W-F":{t:"사돈어른",d:"며느리의 아버지예요."},
+        "S-W-M":{t:"사돈어른",d:"며느리의 어머니예요."},
+        "D-H-F":{t:"사돈어른",d:"사위의 아버지예요."},
+        "D-H-M":{t:"사돈어른",d:"사위의 어머니예요."},
+
+        // 4단계 — 당숙·당고모, 고조, 현손
+        "F-F-OB-S":{t:"당숙",d:"아버지의 사촌 형제예요. 아버지보다 나이 많으면 큰아버지뻘, 적으면 작은아버지뻘이에요.",c:"당숙어른"},
+        "F-F-YB-S":{t:"당숙",d:"아버지의 사촌 형제예요. 아버지보다 나이 많으면 큰아버지뻘, 적으면 작은아버지뻘이에요.",c:"당숙어른"},
+        "F-F-OB-D":{t:"당고모",d:"아버지의 사촌 누이예요."},
+        "F-F-YB-D":{t:"당고모",d:"아버지의 사촌 누이예요."},
+        "M-M-F-S":{t:"외당숙",d:"어머니의 사촌 형제예요."},
+        "M-F-OB-S":{t:"외당숙",d:"어머니의 사촌 형제예요."},
+        "M-F-YB-S":{t:"외당숙",d:"어머니의 사촌 형제예요."},
+        "F-F-F-F":"고조할아버지","F-F-F-M":"고조할머니",
+        "S-S-S-S":"현손자","S-S-S-D":"현손녀",
+        "F-OB-S-S":{t:"당질",d:"사촌의 아들이에요. 보통은 ‘조카’라고 불러요.",c:"조카"},
+        "F-OB-S-D":{t:"당질녀",d:"사촌의 딸이에요. 보통은 ‘조카’라고 불러요.",c:"조카"},
+        "F-YB-S-S":{t:"당질",d:"사촌의 아들이에요. 보통은 ‘조카’라고 불러요.",c:"조카"},
+        "F-YB-S-D":{t:"당질녀",d:"사촌의 딸이에요. 보통은 ‘조카’라고 불러요.",c:"조카"}
+      };
+
+      var PRESETS = [
+        {q:"아버지의 사촌 형제", a:"당숙", path:["F","F","YB","S"]},
+        {q:"고모의 딸", a:"고종사촌", path:["F","YS","D"]},
+        {q:"이모의 아들", a:"이종사촌", path:["M","YS","S"]},
+        {q:"외삼촌의 딸", a:"외사촌", path:["M","OB","D"]},
+        {q:"형의 아내", a:"형수", path:["OB","W"], gender:"m"},
+        {q:"누나의 남편", a:"매형", path:["OS","H"], gender:"m"},
+        {q:"아내의 언니", a:"처형", path:["W","OS"], gender:"m"},
+        {q:"남편의 여동생", a:"시누이", path:["H","YS"], gender:"f"}
+      ];
+
+      var state = {gender:"m", path:[]};
+
+      function label(token){
+        var t = TOKENS[token];
+        if(t.label) return t.label;
+        return state.gender === "m" ? t.labelM : t.labelF;
+      }
+      function pathSentence(){
+        return state.path.map(label).join("의 ");
+      }
+      // 형제자매의 부모는 내 부모, 자녀의 형제자매는 내 자녀처럼 줄일 수 있는 경우
+      function reduce(path){
+        var p = path.slice(), changed = true;
+        while(changed && p.length > 1){
+          changed = false;
+          for(var i=0;i<p.length-1;i++){
+            var a=p[i], b=p[i+1], sib=["OB","OS","YB","YS"];
+            if(sib.indexOf(a)>-1 && (b==="F"||b==="M")){ p.splice(i,1); changed=true; break; }
+            if((a==="S"||a==="D") && sib.indexOf(b)>-1){
+              p.splice(i,2,(b==="OB"||b==="YB")?"S":"D"); changed=true; break;
+            }
+            if((a==="H"||a==="W") && (b==="S"||b==="D")){ p.splice(i,1); changed=true; break; }
+          }
+        }
+        return p;
+      }
+      function lookup(){
+        if(!state.path.length) return null;
+        var key = state.path.join("-");
+        var entry = DICT[key];
+        if(!entry){
+          var reduced = reduce(state.path);
+          if(reduced.join("-") !== key) entry = DICT[reduced.join("-")];
+        }
+        if(!entry) return null;
+        if(typeof entry === "string") return {term:entry};
+        return {
+          term: entry.t || (state.gender==="m" ? entry.m : entry.f),
+          desc: entry.d || "",
+          call: entry.c || (state.gender==="m" ? entry.cM : entry.cF) || ""
+        };
+      }
+      function chonInfo(){
+        var p = state.path;
+        if(p.length===1 && (p[0]==="H"||p[0]==="W")) return "배우자 · 무촌";
+        if(p.indexOf("H")>-1 || p.indexOf("W")>-1) return "인척 · 촌수 없음";
+        var sum=0;
+        p.forEach(function(t){ sum += (["OB","OS","YB","YS"].indexOf(t)>-1) ? 2 : 1; });
+        return sum + "촌";
+      }
+
+      var pathLine=document.getElementById("pathLine"), termEl=document.getElementById("term"),
+          badgesEl=document.getElementById("badges"), descEl=document.getElementById("desc"),
+          undoBtn=document.getElementById("undoBtn"), resetBtn=document.getElementById("resetBtn"),
+          copyBtn=document.getElementById("copyBtn"), limitNote=document.getElementById("limitNote");
+
+      function render(){
+        // 경로 칩
+        var html = '<span class="chip me">나</span>';
+        state.path.forEach(function(t,i){
+          html += '<span class="arrow">→</span><span class="chip">' + label(t) +
+                  '<button type="button" data-remove="' + i + '" aria-label="' + label(t) + '부터 지우기">×</button></span>';
+        });
+        if(!state.path.length) html += ' <span class="path-empty">아래에서 관계를 눌러보세요</span>';
+        pathLine.innerHTML = html;
+        pathLine.querySelectorAll("[data-remove]").forEach(function(btn){
+          btn.addEventListener("click",function(){
+            state.path = state.path.slice(0, parseInt(btn.getAttribute("data-remove"),10));
+            render();
+          });
+        });
+
+        var result = lookup();
+        badgesEl.innerHTML = "";
+        if(!state.path.length){
+          termEl.textContent = "나";
+          termEl.className = "term";
+          descEl.innerHTML = "아래에서 관계를 하나씩 눌러 이어 붙여 보세요. 예를 들어 아버지를 누르고, 이어서 형을 누르면 ‘큰아버지’가 나와요.";
+        } else if(result){
+          termEl.textContent = result.term;
+          termEl.className = "term" + (result.term.length > 5 ? " long" : "");
+          var b = '<span class="badge">' + chonInfo() + "</span>";
+          if(result.call) b += '<span class="badge call">부를 때: ' + result.call + "</span>";
+          badgesEl.innerHTML = b;
+          descEl.innerHTML = "<b>" + pathSentence() + "</b> — " +
+            (result.desc || "이렇게 불러요.");
+        } else {
+          var sentence = pathSentence();
+          termEl.textContent = sentence;
+          termEl.className = "term long";
+          badgesEl.innerHTML = '<span class="badge">' + chonInfo() + "</span>";
+          descEl.innerHTML = "이 관계는 정해진 한 단어 호칭이 없어서, 보통 <b>‘" + sentence +
+            "’</b>처럼 풀어서 말해요. 한 단계를 지우면 더 가까운 호칭을 볼 수 있어요.";
+        }
+
+        var has = state.path.length > 0;
+        undoBtn.disabled = !has; resetBtn.disabled = !has; copyBtn.disabled = !has;
+        limitNote.className = "limit-note" + (state.path.length >= MAX_STEPS ? " show" : "");
+        document.querySelectorAll(".rel-btn").forEach(function(btn){
+          btn.disabled = state.path.length >= MAX_STEPS;
+        });
+        document.getElementById("maleBtn").setAttribute("aria-pressed", state.gender==="m");
+        document.getElementById("femaleBtn").setAttribute("aria-pressed", state.gender==="f");
+        // 형/오빠처럼 성별에 따라 달라지는 버튼 글자 갱신
+        document.querySelectorAll("[data-token-label]").forEach(function(el){
+          el.textContent = label(el.getAttribute("data-token-label"));
+        });
+      }
+
+      // 관계 버튼 만들기
+      var groupsEl = document.getElementById("groups");
+      GROUPS.forEach(function(g){
+        var div=document.createElement("div"); div.className="group";
+        var h=document.createElement("h3"); h.textContent=g.title; div.appendChild(h);
+        var btns=document.createElement("div"); btns.className="btns";
+        g.items.forEach(function(item){
+          var token=item[0], sub=item[1];
+          var btn=document.createElement("button");
+          btn.type="button"; btn.className="rel-btn";
+          btn.innerHTML = '<span data-token-label="' + token + '">' + label(token) + "</span>" +
+                          (sub ? "<small>" + sub + "</small>" : "<small>+</small>");
+          btn.addEventListener("click",function(){
+            if(state.path.length < MAX_STEPS){ state.path.push(token); render(); }
+          });
+          btns.appendChild(btn);
+        });
+        div.appendChild(btns); groupsEl.appendChild(div);
+      });
+
+      // 자주 헷갈리는 호칭
+      var presetsEl=document.getElementById("presets");
+      PRESETS.forEach(function(p){
+        var btn=document.createElement("button");
+        btn.type="button"; btn.className="preset";
+        btn.innerHTML = '<span class="q">' + p.q + ', 뭐라고 부를까요?</span><span class="a">' + p.a + "</span>";
+        btn.addEventListener("click",function(){
+          if(p.gender) state.gender = p.gender;
+          state.path = p.path.slice();
+          render();
+          window.scrollTo({top:0,behavior:"smooth"});
+        });
+        presetsEl.appendChild(btn);
+      });
+
+      document.getElementById("maleBtn").addEventListener("click",function(){ state.gender="m"; render(); });
+      document.getElementById("femaleBtn").addEventListener("click",function(){ state.gender="f"; render(); });
+      undoBtn.addEventListener("click",function(){ state.path.pop(); render(); });
+      resetBtn.addEventListener("click",function(){ state.path=[]; render(); });
+
+      var toast=document.getElementById("toast"), toastTimer=null;
+      function showToast(msg){
+        toast.textContent=msg; toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer=setTimeout(function(){ toast.classList.remove("show"); },2200);
+      }
+      copyBtn.addEventListener("click",function(){
+        var result=lookup();
+        var text = pathSentence() + " → " + (result ? result.term : pathSentence()) +
+                   " (" + chonInfo() + ")";
+        function done(){ showToast("복사했어요: " + text); }
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          navigator.clipboard.writeText(text).then(done,function(){ showToast(text); });
+        } else { showToast(text); }
+      });
+
+      render();
+    </script>
+  </body>
+</html>
