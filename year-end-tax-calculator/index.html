@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>연말정산 환급 계산기</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+<style>
+  :root{
+    --bg:#edf1f6; --card:#ffffff; --ink:#16233a; --sub:#5b6b82; --line:#d9e1ec;
+    --blue:#1d5fd1; --blue-soft:#e3edfd; --navy:#12294d; --mint:#2ee6a8; --amber:#ffc94d;
+    --track:#d4deeb; --input-bg:#f4f7fb;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1420; --card:#16202f; --ink:#eaf0f9; --sub:#9db0c7; --line:#2a3a50;
+      --blue:#6ea8ff; --blue-soft:#1d3357; --navy:#0a1a33; --track:#2a3a50; --input-bg:#101a29;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
+    line-height:1.55; padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .wrap{max-width:1040px;margin:0 auto;padding:28px 18px 56px}
+  header{margin:6px 2px 22px}
+  header h1{font-size:clamp(26px,5vw,38px);line-height:1.25;margin:0 0 8px;letter-spacing:-.02em}
+  header h1 .hl{color:var(--blue)}
+  header p{margin:0;color:var(--sub);font-size:16px;max-width:640px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+  @media (max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px}
+  .card h2{font-size:18px;margin:0 0 4px;letter-spacing:-.01em}
+  .card .hint{color:var(--sub);font-size:14px;margin:0 0 18px}
+
+  .field{padding:16px 0;border-top:1px solid var(--line)}
+  .field:first-of-type{border-top:none;padding-top:2px}
+  .field-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+  .field label{font-weight:700;font-size:16px}
+  .field .desc{color:var(--sub);font-size:13.5px;margin:2px 0 10px}
+  .numbox{display:flex;align-items:center;gap:6px;background:var(--input-bg);border:1.5px solid var(--line);
+    border-radius:12px;padding:0 12px;min-height:48px;flex:none}
+  .numbox:focus-within{border-color:var(--blue)}
+  .numbox input{width:76px;border:none;background:none;color:var(--ink);font:inherit;font-weight:800;
+    font-size:19px;text-align:right;outline:none;padding:0;min-height:44px}
+  .numbox span{color:var(--sub);font-weight:600;font-size:14px}
+  input[type=range]{width:100%;height:36px;accent-color:var(--blue);margin:0;cursor:pointer}
+  .range-ends{display:flex;justify-content:space-between;color:var(--sub);font-size:12px;margin-top:-4px}
+
+  .limits{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .limit-btn{font:inherit;text-align:left;background:var(--input-bg);color:var(--ink);
+    border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;min-height:64px}
+  .limit-btn b{display:block;font-size:17px}
+  .limit-btn small{color:var(--sub);font-size:12.5px;line-height:1.4;display:block;margin-top:2px}
+  .limit-btn[aria-pressed="true"]{border-color:var(--blue);background:var(--blue-soft)}
+  .limit-btn[aria-pressed="true"] small{color:var(--ink)}
+
+  .stepper{display:flex;align-items:center;gap:14px}
+  .stepper button{width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);
+    background:var(--input-bg);color:var(--ink);font-size:24px;line-height:1;cursor:pointer;flex:none}
+  .stepper button:active{background:var(--blue-soft)}
+  .stepper .count{font-size:22px;font-weight:800;min-width:64px;text-align:center}
+  .stepper .count small{font-size:14px;color:var(--sub);font-weight:600}
+
+  .deduct-note{margin-top:16px;background:var(--blue-soft);border-radius:14px;padding:14px 16px;font-size:15px}
+  .deduct-note b{color:var(--blue)}
+  @media (prefers-color-scheme: dark){.deduct-note b{color:var(--blue)}}
+
+  /* result */
+  .result{background:var(--navy);color:#fff;border:none;position:sticky;top:18px}
+  @media (max-width:820px){.result{position:static}}
+  .result .label{font-size:15px;color:#b9cbe6;margin:0}
+  .result .big{font-size:clamp(40px,9vw,58px);font-weight:900;letter-spacing:-.03em;line-height:1.15;margin:4px 0 2px;color:var(--mint)}
+  .result .big small{font-size:.45em;font-weight:700;color:#b9cbe6;letter-spacing:0}
+  .result .sub{color:#b9cbe6;font-size:14.5px;margin:0 0 20px}
+  .bars{display:grid;gap:14px;margin-bottom:6px}
+  .bar-row .bar-head{display:flex;justify-content:space-between;font-size:14px;margin-bottom:5px}
+  .bar-row .bar-head b{font-size:15px}
+  .bar-track{height:14px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+  .bar-fill{height:100%;border-radius:99px;transition:width .35s ease}
+  .bar-fill.before{background:#8fa8c8}
+  .bar-fill.after{background:var(--mint)}
+  .result .diff-line{border-top:1px solid rgba(255,255,255,.18);margin-top:16px;padding-top:14px;
+    font-size:15px;color:#dbe7f7}
+  .result .diff-line b{color:var(--amber)}
+
+  .steps{margin-top:18px}
+  .step{display:flex;gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+  .step:first-of-type{border-top:none}
+  .step .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;
+    font-weight:800;display:flex;align-items:center;justify-content:center;font-size:15px;margin-top:2px}
+  .step h3{margin:2px 0 4px;font-size:16px}
+  .step p{margin:0;color:var(--sub);font-size:14.5px}
+  .step p b{color:var(--ink)}
+
+  table{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:6px}
+  th,td{padding:10px 8px;text-align:right;border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left;color:var(--sub);font-weight:600}
+  thead th{color:var(--sub);font-size:13px;border-bottom:2px solid var(--line)}
+  thead th:last-child{color:var(--blue)}
+  td{font-variant-numeric:tabular-nums;font-weight:600}
+  tr.total td{font-weight:800;font-size:15.5px;border-bottom:none}
+  tr.total td:last-child{color:var(--blue)}
+
+  .notice{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 22px}
+  .notice h2{font-size:16px;margin:0 0 8px}
+  .notice ul{margin:0;padding-left:18px;color:var(--sub);font-size:14.5px;display:grid;gap:6px}
+  .notice b{color:var(--ink)}
+  @media (prefers-reduced-motion: reduce){.bar-fill{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>집 대출 이자, 연말정산에서<br><span class="hl">얼마나 돌려받을까요?</span></h1>
+    <p>주택담보대출 이자는 낸 만큼 소득에서 빼줍니다. 그래서 세금이 줄고, 줄어든 만큼 돌려받는 돈이 생겨요. 아래 네 가지만 넣어보세요.</p>
+  </header>
+
+  <div class="grid">
+    <!-- 입력 -->
+    <section class="card" aria-label="입력">
+      <h2>내 정보 넣기</h2>
+      <p class="hint">숫자를 바꾸면 결과가 바로 바뀌어요.</p>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="salary">연봉</label>
+          <div class="numbox"><input id="salary" type="number" inputmode="numeric" value="5000" min="0" max="100000" step="100"><span>만원</span></div>
+        </div>
+        <p class="desc">세금 떼기 전, 1년 동안 받는 월급을 다 더한 금액이에요.</p>
+        <input id="salaryRange" type="range" min="1000" max="15000" step="100" value="5000" aria-label="연봉 슬라이더">
+        <div class="range-ends"><span>1,000만원</span><span>1억 5,000만원</span></div>
+      </div>
+
+      <div class="field">
+        <div class="field-head">
+          <label for="interest">1년에 낸 대출 이자</label>
+          <div class="numbox"><input id="interest" type="number" inputmode="numeric" value="1000" min="0" max="100000" step="50"><span>만원</span></div>
+        </div>
+        <p class="desc">주택담보대출 이자로 1년 동안 실제로 낸 돈이에요. 원금은 빼고 이자만요.</p>
+        <input id="interestRange" type="range" min="0" max="3000" step="50" value="1000" aria-label="대출 이자 슬라이더">
+        <div class="range-ends"><span>0원</span><span>3,000만원</span></div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label>공제 한도</label></div>
+        <p class="desc">대출 조건에 따라 1년에 빼줄 수 있는 최대 금액이 달라요. 내 대출에 맞는 걸 고르세요.</p>
+        <div class="limits" id="limits">
+          <button type="button" class="limit-btn" data-limit="2000" aria-pressed="true">
+            <b>2,000만원</b><small>15년 이상 + 고정금리 + 비거치식 분할상환, 둘 다 해당</small>
+          </button>
+          <button type="button" class="limit-btn" data-limit="1800" aria-pressed="false">
+            <b>1,800만원</b><small>15년 이상 + 고정금리 또는 비거치식 중 하나만 해당</small>
+          </button>
+          <button type="button" class="limit-btn" data-limit="800" aria-pressed="false">
+            <b>800만원</b><small>15년 이상이지만 둘 다 해당 안 됨</small>
+          </button>
+          <button type="button" class="limit-btn" data-limit="600" aria-pressed="false">
+            <b>600만원</b><small>10년 이상 + 고정금리 또는 비거치식 중 하나 해당</small>
+          </button>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><label>기본공제 대상자 수</label></div>
+        <p class="desc">본인을 포함해, 부양가족까지 세어주세요. 1명당 150만원을 소득에서 빼줘요.</p>
+        <div class="stepper">
+          <button type="button" id="peopleMinus" aria-label="대상자 줄이기">−</button>
+          <div class="count"><span id="peopleCount">1</span><small> 명</small></div>
+          <button type="button" id="peoplePlus" aria-label="대상자 늘리기">+</button>
+        </div>
+      </div>
+
+      <div class="deduct-note" id="deductNote"></div>
+    </section>
+
+    <!-- 결과 -->
+    <div>
+      <section class="card result" aria-label="결과">
+        <p class="label">예상 환급(절세) 금액</p>
+        <p class="big"><small>약 </small><span id="refundBig">165만원</span></p>
+        <p class="sub">대출 이자 공제 덕분에 줄어드는 세금이에요. 월급에서 미리 떼인 세금이 있다면, 그만큼 돌려받을 수 있어요.</p>
+        <div class="bars">
+          <div class="bar-row">
+            <div class="bar-head"><span>이자 공제가 없을 때 세금</span><b id="taxBeforeLabel"></b></div>
+            <div class="bar-track"><div class="bar-fill before" id="barBefore"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-head"><span>이자 공제가 있을 때 세금</span><b id="taxAfterLabel"></b></div>
+            <div class="bar-track"><div class="bar-fill after" id="barAfter"></div></div>
+          </div>
+        </div>
+        <p class="diff-line" id="diffLine"></p>
+      </section>
+
+      <section class="card steps" aria-label="계산 과정">
+        <h2>어떻게 계산했나요?</h2>
+        <p class="hint">세금은 연봉 전부에 매기지 않아요. 단계마다 조금씩 빼고, 남은 금액에만 매겨요.</p>
+
+        <div class="step">
+          <div class="n">1</div>
+          <div>
+            <h3>연봉에서 근로소득공제 빼기</h3>
+            <p id="step1"></p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">2</div>
+          <div>
+            <h3>기본공제 빼기</h3>
+            <p id="step2"></p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">3</div>
+          <div>
+            <h3>대출 이자 공제 빼기</h3>
+            <p id="step3"></p>
+          </div>
+        </div>
+        <div class="step">
+          <div class="n">4</div>
+          <div>
+            <h3>남은 금액에 세율 적용하기</h3>
+            <p id="step4"></p>
+          </div>
+        </div>
+
+        <table aria-label="공제 전후 비교표">
+          <thead>
+            <tr><th></th><th>공제 없을 때</th><th>공제 있을 때</th></tr>
+          </thead>
+          <tbody id="compareBody"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+
+  <section class="notice">
+    <h2>꼭 알아두세요</h2>
+    <ul>
+      <li>이 금액은 <b>추정치</b>예요. 실제 환급액은 국민연금·건강보험료 공제, 신용카드 사용액 공제, 보험료·의료비·교육비 같은 <b>다른 공제</b>에 따라 달라져요. 다른 공제가 많을수록 실제 환급액은 이 계산보다 조금 적어질 수 있어요.</li>
+      <li>환급은 <b>월급에서 미리 떼인 세금</b> 안에서 이뤄져요. 미리 떼인 세금이 적으면 돌려받는 돈도 그만큼 적어요.</li>
+      <li>이자 공제는 무주택이거나 1주택인 세대주가 받을 수 있고, 2024년 이후에 산 집은 살 당시 기준시가가 6억원 이하여야 해요.</li>
+      <li>한도는 전세대출 원리금 공제, 주택마련저축 공제와 합친 금액에 적용돼요.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var state = { salary: 5000, interest: 1000, limit: 2000, people: 1 };
+
+  // 근로소득공제 (단위: 만원)
+  function earnedDeduction(s){
+    var d;
+    if (s <= 500) d = s * 0.70;
+    else if (s <= 1500) d = 350 + (s - 500) * 0.40;
+    else if (s <= 4500) d = 750 + (s - 1500) * 0.15;
+    else if (s <= 10000) d = 1200 + (s - 4500) * 0.05;
+    else d = 1475 + (s - 10000) * 0.02;
+    return Math.min(d, 2000);
+  }
+
+  // 소득세 (단위: 만원) — 과세표준 구간별 세율과 누진공제
+  var BRACKETS = [
+    [1400, 0.06, 0], [5000, 0.15, 126], [8800, 0.24, 576], [15000, 0.35, 1544],
+    [30000, 0.38, 1994], [50000, 0.40, 2594], [100000, 0.42, 3594], [Infinity, 0.45, 6594]
+  ];
+  function incomeTax(base){
+    if (base <= 0) return { tax: 0, rate: 0 };
+    for (var i = 0; i < BRACKETS.length; i++){
+      if (base <= BRACKETS[i][0]){
+        return { tax: Math.max(0, base * BRACKETS[i][1] - BRACKETS[i][2]), rate: BRACKETS[i][1] };
+      }
+    }
+  }
+
+  // 만원 단위 숫자를 "165만원" / "164만 3,200원" 형태로
+  function fmt(man){
+    var won = Math.round(man * 10000);
+    if (won === 0) return "0원";
+    var manPart = Math.floor(won / 10000);
+    var rest = won % 10000;
+    if (manPart === 0) return rest.toLocaleString("ko-KR") + "원";
+    if (rest === 0) return manPart.toLocaleString("ko-KR") + "만원";
+    return manPart.toLocaleString("ko-KR") + "만 " + rest.toLocaleString("ko-KR") + "원";
+  }
+  function fmtMan(man){ // 표 안에서는 만원 단위로 짧게
+    var v = Math.round(man * 10) / 10;
+    return v.toLocaleString("ko-KR", { maximumFractionDigits: 1 }) + "만원";
+  }
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  function render(){
+    var s = state.salary, interest = state.interest, limit = state.limit, people = state.people;
+    var deduct = earnedDeduction(s);
+    var earnedIncome = Math.max(0, s - deduct);          // 근로소득금액
+    var basic = 150 * people;                            // 기본공제
+    var interestDeduct = Math.min(interest, limit);      // 실제 공제되는 이자
+    var baseBefore = Math.max(0, earnedIncome - basic);
+    var baseAfter = Math.max(0, earnedIncome - basic - interestDeduct);
+    var tBefore = incomeTax(baseBefore), tAfter = incomeTax(baseAfter);
+    var totalBefore = tBefore.tax * 1.1;                 // 지방소득세 10% 포함
+    var totalAfter = tAfter.tax * 1.1;
+    var refund = Math.max(0, totalBefore - totalAfter);
+
+    $("refundBig").textContent = fmt(refund);
+    $("taxBeforeLabel").textContent = fmt(totalBefore);
+    $("taxAfterLabel").textContent = fmt(totalAfter);
+    var maxTax = Math.max(totalBefore, 1);
+    $("barBefore").style.width = (totalBefore / maxTax * 100) + "%";
+    $("barAfter").style.width = (totalAfter / maxTax * 100) + "%";
+    $("diffLine").innerHTML = "세금이 <b>" + fmt(totalBefore) + "</b>에서 <b>" + fmt(totalAfter) +
+      "</b>으로 줄어요. 차이인 <b>" + fmt(refund) + "</b>이 예상 환급(절세) 금액이에요.";
+
+    if (interest <= 0){
+      $("deductNote").innerHTML = "낸 이자가 0원이면 공제받을 금액도 없어요. 이자를 넣어보세요.";
+    } else if (interest <= limit){
+      $("deductNote").innerHTML = "낸 이자 <b>" + fmt(interest) + "</b>이 한도(" + fmt(limit) +
+        ") 안에 있어서, <b>전액</b> 소득에서 빼줘요.";
+    } else {
+      $("deductNote").innerHTML = "낸 이자 " + fmt(interest) + " 중 한도인 <b>" + fmt(limit) +
+        "까지만</b> 소득에서 빼줘요. 넘는 " + fmt(interest - limit) + "은 공제가 안 돼요.";
+    }
+
+    $("step1").innerHTML = "연봉 " + fmt(s) + "에서 근로소득공제 <b>" + fmt(deduct) +
+      "</b>을 빼면, 세금 계산의 출발점인 근로소득금액은 <b>" + fmt(earnedIncome) + "</b>이 돼요. " +
+      "일해서 번 돈은 일단 이만큼 빼주는 거예요.";
+    $("step2").innerHTML = "기본공제 대상자 " + people + "명 × 150만원 = <b>" + fmt(basic) +
+      "</b>을 또 빼요. 여기까지 빼면 <b>" + fmt(baseBefore) + "</b>이 남아요.";
+    if (interestDeduct > 0){
+      $("step3").innerHTML = "여기에 대출 이자 공제 <b>" + fmt(interestDeduct) +
+        "</b>을 추가로 빼면, 실제로 세금을 매기는 금액(과세표준)은 <b>" + fmt(baseAfter) + "</b>까지 내려가요.";
+    } else {
+      $("step3").innerHTML = "공제받을 이자가 없어서, 과세표준은 <b>" + fmt(baseAfter) + "</b> 그대로예요.";
+    }
+    var rateTxt = tBefore.rate === tAfter.rate
+      ? "세율 " + Math.round(tAfter.rate * 100) + "% 구간이에요."
+      : "공제 전에는 세율 " + Math.round(tBefore.rate * 100) + "% 구간이었는데, 공제 후에는 " +
+        Math.round(tAfter.rate * 100) + "% 구간으로 내려가요.";
+    $("step4").innerHTML = "과세표준에 소득세율을 곱하고, 지방소득세(소득세의 10%)를 더해요. " + rateTxt +
+      " 공제가 없을 때 세금은 <b>" + fmt(totalBefore) + "</b>, 있을 때는 <b>" + fmt(totalAfter) + "</b>예요.";
+
+    var rows = [
+      ["근로소득금액", earnedIncome, earnedIncome],
+      ["기본공제", -basic, -basic],
+      ["대출 이자 공제", 0, -interestDeduct],
+      ["과세표준", baseBefore, baseAfter],
+      ["소득세", tBefore.tax, tAfter.tax],
+      ["지방소득세 (10%)", tBefore.tax * 0.1, tAfter.tax * 0.1]
+    ];
+    var html = "";
+    rows.forEach(function(r){
+      var cell = function(v){ return v === 0 ? "—" : (v < 0 ? "−" + fmtMan(-v) : fmtMan(v)); };
+      html += "<tr><td>" + r[0] + "</td><td>" + cell(r[1]) + "</td><td>" + cell(r[2]) + "</td></tr>";
+    });
+    html += "<tr class=\"total\"><td>세금 합계</td><td>" + fmtMan(totalBefore) + "</td><td>" + fmtMan(totalAfter) + "</td></tr>";
+    $("compareBody").innerHTML = html;
+  }
+
+  function bindPair(numId, rangeId, key){
+    var num = $(numId), range = $(rangeId);
+    num.addEventListener("input", function(){
+      var v = parseFloat(num.value);
+      state[key] = isNaN(v) ? 0 : Math.max(0, v);
+      range.value = Math.min(Math.max(state[key], +range.min), +range.max);
+      render();
+    });
+    num.addEventListener("blur", function(){ num.value = state[key]; });
+    range.addEventListener("input", function(){
+      state[key] = +range.value;
+      num.value = state[key];
+      render();
+    });
+  }
+  bindPair("salary", "salaryRange", "salary");
+  bindPair("interest", "interestRange", "interest");
+
+  var limitBtns = document.querySelectorAll("#limits .limit-btn");
+  limitBtns.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      state.limit = +btn.getAttribute("data-limit");
+      limitBtns.forEach(function(b){ b.setAttribute("aria-pressed", b === btn ? "true" : "false"); });
+      render();
+    });
+  });
+
+  $("peopleMinus").addEventListener("click", function(){
+    state.people = Math.max(1, state.people - 1);
+    $("peopleCount").textContent = state.people;
+    render();
+  });
+  $("peoplePlus").addEventListener("click", function(){
+    state.people = Math.min(10, state.people + 1);
+    $("peopleCount").textContent = state.people;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
