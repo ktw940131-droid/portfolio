@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>청약 가점 계산기</title>
+<style>
+  :root{
+    --bg:#eef2f6; --card:#ffffff; --ink:#16283c; --muted:#5b6b7d;
+    --line:#d8e1ea; --navy:#16324f; --teal:#0e7c7b; --amber:#e08a1e;
+    --soft:#e8f1f8; --soft2:#e6f4f3; --warn-bg:#fdf3e3; --warn-ink:#7a5210;
+    --bar-bg:#e3ebf2;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0d1620; --card:#16222f; --ink:#e8eff6; --muted:#9db0c2;
+      --line:#2a3a4a; --navy:#7fb2dd; --teal:#3ec6c2; --amber:#f0a94e;
+      --soft:#1b2c3d; --soft2:#173231; --warn-bg:#33270f; --warn-ink:#f2c979;
+      --bar-bg:#24364a;
+    }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+    line-height:1.55;padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  main{max-width:1020px;margin:0 auto;padding:22px 16px 48px}
+  h1{font-size:clamp(26px,5vw,38px);margin:6px 0 8px;letter-spacing:-.02em}
+  .lead{color:var(--muted);margin:0 0 20px;font-size:16px;max-width:640px}
+  .lead b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:860px){.grid{grid-template-columns:1.15fr .85fr;align-items:start}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+  .card h2{font-size:18px;margin:0 0 4px}
+  .hint{color:var(--muted);font-size:13.5px;margin:0 0 12px}
+  .field{padding:16px 0;border-top:1px solid var(--line)}
+  .field:first-of-type{border-top:none;padding-top:6px}
+  .field label,.field .lab{display:block;font-weight:700;font-size:16px;margin-bottom:2px}
+  .max{color:var(--teal);font-weight:700;font-size:13px;margin-left:6px}
+  select{width:100%;min-height:48px;font-size:16px;padding:10px 12px;border-radius:10px;
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);margin-top:8px}
+  .stepper{display:flex;align-items:center;gap:14px;margin-top:10px}
+  .stepper button{width:48px;height:48px;border-radius:50%;border:1.5px solid var(--line);
+    background:var(--soft);color:var(--ink);font-size:24px;cursor:pointer;line-height:1}
+  .stepper button:disabled{opacity:.35;cursor:default}
+  .stepper .val{font-size:24px;font-weight:800;min-width:96px;text-align:center}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chips button{min-height:44px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);font-size:15px;cursor:pointer}
+  .chips button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:700}
+  @media (prefers-color-scheme: dark){.chips button[aria-pressed="true"]{color:#0d1620}}
+  .result{position:sticky;top:12px}
+  @media(max-width:859px){.result{order:-1;position:static}}
+  .total{text-align:center;padding:8px 0 4px}
+  .total .num{font-size:72px;font-weight:800;letter-spacing:-.03em;line-height:1;color:var(--navy)}
+  .total .of{font-size:20px;color:var(--muted);font-weight:600}
+  .total .cap{color:var(--muted);font-size:14px;margin-top:4px}
+  .bar-row{margin:14px 0}
+  .bar-row .top{display:flex;justify-content:space-between;font-size:14.5px;margin-bottom:5px}
+  .bar-row .top b{font-size:15px}
+  .bar{height:12px;border-radius:999px;background:var(--bar-bg);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:999px;transition:width .35s ease}
+  .b1{background:var(--navy)} .b2{background:var(--teal)} .b3{background:var(--amber)}
+  .future{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .future div{background:var(--soft2);border-radius:12px;padding:12px;text-align:center}
+  .future .t{font-size:13px;color:var(--muted)}
+  .future .v{font-size:26px;font-weight:800}
+  .future .d{font-size:13px;color:var(--teal);font-weight:700}
+  .note{font-size:13px;color:var(--muted);margin:12px 0 0}
+  section.block{margin-top:16px}
+  .cols{display:grid;grid-template-columns:1fr;gap:16px}
+  @media(min-width:860px){.cols{grid-template-columns:1fr 1fr 1fr}}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+  td:last-child,th:last-child{text-align:right;font-weight:700}
+  tr.hl td{background:var(--soft);font-weight:700}
+  ul{margin:8px 0;padding-left:20px}
+  li{margin:6px 0}
+  .warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:12px;padding:14px 16px;margin-top:16px;font-size:14.5px}
+  .warn b{display:block;margin-bottom:2px}
+  footer{color:var(--muted);font-size:13px;margin-top:22px}
+</style>
+</head>
+<body>
+<main>
+  <h1>청약 가점, 나는 몇 점일까?</h1>
+  <p class="lead">민영주택 일반공급 가점제는 <b>84점 만점</b>이에요. 무주택기간(32점) + 부양가족 수(35점) + 청약통장 가입기간(17점)을 더한 점수예요. 아래 세 가지만 고르면 바로 계산돼요.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>내 조건 고르기</h2>
+      <p class="hint">지금 기준으로 골라 주세요.</p>
+
+      <div class="field">
+        <label for="nohouse">① 무주택기간<span class="max">최대 32점</span></label>
+        <p class="hint">집 없이 지낸 기간이에요. 만 30세가 된 날부터 세고, 30세 전에 결혼했다면 혼인신고일부터 세요.</p>
+        <select id="nohouse"></select>
+      </div>
+
+      <div class="field">
+        <span class="lab">② 부양가족 수<span class="max">최대 35점</span></span>
+        <p class="hint">본인은 빼고 세요. 배우자, 미혼 자녀, 3년 넘게 같은 주민등록등본에 있는 부모님(내가 세대주일 때) 등이 들어가요.</p>
+        <div class="stepper">
+          <button type="button" id="famMinus" aria-label="부양가족 한 명 줄이기">−</button>
+          <span class="val" id="famVal">0명</span>
+          <button type="button" id="famPlus" aria-label="부양가족 한 명 늘리기">+</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="account">③ 내 청약통장 가입기간<span class="max">최대 17점</span></label>
+        <p class="hint">통장을 만든 날부터 세요. 중간에 돈을 안 넣은 기간이 있어도 그대로 쳐줘요.</p>
+        <select id="account"></select>
+      </div>
+
+      <div class="field">
+        <span class="lab">배우자 청약통장 (있으면 가산)</span>
+        <p class="hint">배우자 통장 가입기간의 절반을 인정해 최대 3점까지 더해줘요. 내 점수와 합쳐도 17점이 한도예요.</p>
+        <div class="chips" id="spouseChips">
+          <button type="button" data-v="0" aria-pressed="true">없음</button>
+          <button type="button" data-v="1" aria-pressed="false">1년 미만 (+1점)</button>
+          <button type="button" data-v="2" aria-pressed="false">1년 이상 (+2점)</button>
+          <button type="button" data-v="3" aria-pressed="false">2년 이상 (+3점)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card result" aria-live="polite">
+      <h2>내 청약 가점</h2>
+      <div class="total">
+        <span class="num" id="total">0</span><span class="of"> / 84점</span>
+        <div class="cap" id="totalCap"></div>
+      </div>
+      <div class="bar-row">
+        <div class="top"><span>무주택기간</span><b id="s1"></b></div>
+        <div class="bar"><i class="b1" id="bar1"></i></div>
+      </div>
+      <div class="bar-row">
+        <div class="top"><span>부양가족 수</span><b id="s2"></b></div>
+        <div class="bar"><i class="b2" id="bar2"></i></div>
+      </div>
+      <div class="bar-row">
+        <div class="top"><span>청약통장 가입기간</span><b id="s3"></b></div>
+        <div class="bar"><i class="b3" id="bar3"></i></div>
+      </div>
+      <div class="future">
+        <div><div class="t">1년 뒤 예상</div><div class="v" id="f1"></div><div class="d" id="f1d"></div></div>
+        <div><div class="t">3년 뒤 예상</div><div class="v" id="f3"></div><div class="d" id="f3d"></div></div>
+      </div>
+      <p class="note">예상 점수는 부양가족 수가 그대로이고, 무주택기간과 통장 가입기간만 시간이 지나 늘어난다고 본 값이에요. 만 30세 전 미혼이라 무주택기간이 아직 시작 안 된 경우는 그 항목을 0점으로 뒀어요.</p>
+    </div>
+  </div>
+
+  <section class="block card">
+    <h2>자주 헷갈리는 부분</h2>
+    <ul>
+      <li><b>무주택기간은 언제부터?</b> 만 30세가 되는 날부터 세요. 30세 전에 결혼했다면 혼인신고일부터예요. 집을 가졌던 적이 있으면, 그 기준일과 다시 무주택자가 된 날 중 <b>늦은 날</b>부터 세요. 만 30세 전 미혼이면 아직 시작되지 않아 0점이에요.</li>
+      <li><b>부양가족은 누가 들어가나요?</b> 배우자(따로 살아도 포함), 미혼 자녀(만 30세 이상이면 1년 넘게 같은 등본), 부모님은 내가 세대주이고 3년 넘게 계속 같은 등본에 있을 때예요. 부모님 중 한 분이라도 집이 있으면 두 분 다 빠지는 게 원칙이라 꼭 확인하세요.</li>
+      <li><b>부양가족 0명도 5점이에요.</b> 혼자여도 기본 5점을 받아요. 한 명 늘 때마다 5점씩 올라가요.</li>
+      <li><b>배우자 통장 가산</b>은 배우자 가입기간의 50%를 인정해 최대 3점까지예요. 내 통장 점수와 합쳐 17점을 넘을 수는 없어요.</li>
+    </ul>
+    <div class="warn">
+      <b>가점을 잘못 적으면 당첨이 취소될 수 있어요</b>
+      이 계산기는 참고용이에요. 실제 청약 전에는 청약홈의 청약가점계산기와 해당 단지 모집공고로 한 번 더 확인하세요. 부양가족 인정 요건 같은 세부 기준은 공고마다 다를 수 있어요.
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="cols">
+      <div class="card"><h2>무주택기간 점수표</h2><table id="t1"><tr><th>기간</th><th>점수</th></tr></table></div>
+      <div class="card"><h2>부양가족 수 점수표</h2><table id="t2"><tr><th>인원</th><th>점수</th></tr></table></div>
+      <div class="card"><h2>청약통장 점수표</h2><table id="t3"><tr><th>가입기간</th><th>점수</th></tr></table></div>
+    </div>
+  </section>
+
+  <footer>기준: 주택공급에 관한 규칙 별표 1 가점제 적용기준 (무주택기간 32점 · 부양가족 수 35점 · 입주자저축 가입기간 17점, 배우자 통장 가산 최대 3점).</footer>
+</main>
+
+<script>
+(function(){
+  // 무주택기간: index 0 = 해당 없음(0점), 1 = 1년 미만(2점) ... 16 = 15년 이상(32점)
+  var nohouseLabels = ["해당 없음 (만 30세 전 미혼 등)","1년 미만"];
+  for (var y=1;y<15;y++) nohouseLabels.push(y+"년 이상 ~ "+(y+1)+"년 미만");
+  nohouseLabels.push("15년 이상");
+  function nohouseScore(i){ return i===0?0:Math.min(32, i*2); }
+
+  // 청약통장: index 0 = 6개월 미만(1점), 1 = 6개월~1년 미만(2점), 2 = 1~2년(3점) ... 16 = 15년 이상(17점)
+  var accountLabels = ["6개월 미만","6개월 이상 ~ 1년 미만"];
+  for (var a=1;a<15;a++) accountLabels.push(a+"년 이상 ~ "+(a+1)+"년 미만");
+  accountLabels.push("15년 이상");
+  function accountScore(i){ return Math.min(17, i+1); }
+
+  function familyScore(n){ return Math.min(35, 5 + n*5); }
+
+  var selNH = document.getElementById("nohouse");
+  var selAC = document.getElementById("account");
+  nohouseLabels.forEach(function(l,i){ selNH.add(new Option(l+" — "+nohouseScore(i)+"점", i)); });
+  accountLabels.forEach(function(l,i){ selAC.add(new Option(l+" — "+accountScore(i)+"점", i)); });
+  selNH.value = "6";  // 5~6년 기본값
+  selAC.value = "7";  // 6~7년 기본값
+
+  var fam = 1, spouse = 0;
+
+  function fillTable(id, labels, scoreFn){
+    var t = document.getElementById(id);
+    labels.forEach(function(l,i){
+      var tr = document.createElement("tr");
+      tr.dataset.i = i;
+      tr.innerHTML = "<td>"+l+"</td><td>"+scoreFn(i)+"점</td>";
+      t.appendChild(tr);
+    });
+  }
+  fillTable("t1", nohouseLabels, nohouseScore);
+  fillTable("t2", ["0명","1명","2명","3명","4명","5명","6명 이상"], familyScore);
+  fillTable("t3", accountLabels, accountScore);
+
+  function highlight(id, idx){
+    var rows = document.querySelectorAll("#"+id+" tr[data-i]");
+    rows.forEach(function(r){ r.classList.toggle("hl", +r.dataset.i===idx); });
+  }
+
+  function calc(nhIdx, famN, acIdx, spouseBonus){
+    var s1 = nohouseScore(nhIdx);
+    var s2 = familyScore(famN);
+    var s3 = Math.min(17, accountScore(acIdx) + spouseBonus);
+    return {s1:s1, s2:s2, s3:s3, total:s1+s2+s3};
+  }
+
+  function render(){
+    var nh = +selNH.value, ac = +selAC.value;
+    var r = calc(nh, fam, ac, spouse);
+    document.getElementById("total").textContent = r.total;
+    document.getElementById("s1").textContent = r.s1+" / 32점";
+    document.getElementById("s2").textContent = r.s2+" / 35점";
+    document.getElementById("s3").textContent = r.s3+" / 17점";
+    document.getElementById("bar1").style.width = (r.s1/32*100)+"%";
+    document.getElementById("bar2").style.width = (r.s2/35*100)+"%";
+    document.getElementById("bar3").style.width = (r.s3/17*100)+"%";
+    document.getElementById("famVal").textContent = fam>=6 ? "6명 이상" : fam+"명";
+    document.getElementById("famMinus").disabled = fam<=0;
+    document.getElementById("famPlus").disabled = fam>=6;
+
+    var cap = "";
+    if (r.total >= 70) cap = "아주 높은 점수예요. 세 항목 모두 탄탄해요.";
+    else if (r.total >= 55) cap = "높은 편이에요. 인기 단지에서도 노려볼 만한 구간이에요.";
+    else if (r.total >= 40) cap = "중간 구간이에요. 시간이 지날수록 점수가 오르는 구조예요.";
+    else if (r.total >= 25) cap = "아직 쌓아가는 단계예요. 무주택기간과 통장 기간이 점수를 올려줘요.";
+    else cap = "시작 단계예요. 통장부터 꾸준히 유지하는 게 중요해요.";
+    document.getElementById("totalCap").textContent = cap;
+
+    [1,3].forEach(function(yrs){
+      var nhF = nh===0 ? 0 : Math.min(16, nh+yrs);
+      var acF = Math.min(16, ac+yrs);
+      var rf = calc(nhF, fam, acF, spouse);
+      document.getElementById("f"+yrs).textContent = rf.total+"점";
+      var d = rf.total - r.total;
+      document.getElementById("f"+yrs+"d").textContent = d>0 ? "+"+d+"점" : "변화 없음";
+    });
+
+    highlight("t1", nh); highlight("t2", fam); highlight("t3", ac);
+  }
+
+  selNH.addEventListener("change", render);
+  selAC.addEventListener("change", render);
+  document.getElementById("famMinus").addEventListener("click", function(){ if(fam>0){fam--;render();} });
+  document.getElementById("famPlus").addEventListener("click", function(){ if(fam<6){fam++;render();} });
+  document.querySelectorAll("#spouseChips button").forEach(function(b){
+    b.addEventListener("click", function(){
+      spouse = +b.dataset.v;
+      document.querySelectorAll("#spouseChips button").forEach(function(x){
+        x.setAttribute("aria-pressed", x===b ? "true" : "false");
+      });
+      render();
+    });
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
