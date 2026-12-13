@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://ktw940131-droid.github.io/portfolio/sitemap.xml
